@@ -1,4 +1,4 @@
-// $Id: qso.cpp 299 2026-07-26 20:18:51Z  $
+// $Id: qso.cpp 300 2026-09-20 15:46:17Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html

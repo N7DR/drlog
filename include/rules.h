@@ -1,4 +1,4 @@
-// $Id: rules.h 295 2026-05-17 12:40:09Z  $
+// $Id: rules.h 300 2026-09-20 15:46:17Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html

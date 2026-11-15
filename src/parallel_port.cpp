@@ -1,4 +1,4 @@
-// $Id: parallel_port.cpp 164 2020-08-16 19:57:42Z  $
+// $Id: parallel_port.cpp 300 2026-09-20 15:46:17Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html

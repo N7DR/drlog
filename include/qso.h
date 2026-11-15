@@ -1,4 +1,4 @@
-// $Id: qso.h 282 2025-12-15 20:55:01Z  $
+// $Id: qso.h 300 2026-09-20 15:46:17Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html

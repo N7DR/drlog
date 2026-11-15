@@ -1,4 +1,4 @@
-// $Id: macros.h 299 2026-07-26 20:18:51Z  $
+// $Id: macros.h 302 2026-11-15 16:44:41Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -268,8 +268,7 @@ template <class T> concept ANYSET = is_anyset<T>;
 
 template <class T> concept is_container_of_strings = (is_sus<T> or is_ssuss<T> or is_vector<T> or is_list<T>) and is_ssv<typename T::value_type>;
 
-//template <class T> concept has_to_string = requires(T a)
-template <class T> concept globally_stringable = requires(T a)
+template <class T> concept globally_stringable = requires(T a)    // a type is globally stringable if it has a sensible to_string() function
   { { to_string(a) } -> std::same_as<std::string>; };
 
 // chrono durations
@@ -338,11 +337,15 @@ using FLAT_STRING_SET = std::flat_set<std::string, std::less<>>;
 template <typename ValueType>
 using FLAT_STRING_MAP = std::flat_map<std::string, ValueType, std::less<>>;
 
+// various functions for enums
+
+// convert enum to unsigned int
 template <typename T>
   requires (std::is_enum_v<T>)
 inline constexpr unsigned int to_uint(const T b)
   { return static_cast<unsigned int>(b); }
 
+// convert atomic enum to unsigned int
 template <typename U>
   requires (std::is_enum_v<U>)
 inline constexpr unsigned int to_uint(const std::atomic<U>& atv)  // must use reference because atomics have no copy constructor
@@ -1252,10 +1255,23 @@ inline void operator+=(C& sus, const std::string_view element)
     \param  sus     destination set or unordered set
     \param  vec     vector to insert
 */
-template <typename C, typename V>
-  requires is_sus<C> and is_vector<V> and (std::is_same_v<typename C::value_type, typename V::value_type>)
-inline void operator+=(C& sus, const V& vec)
-  { std::copy(vec.cbegin(), vec.cend(), std::inserter(sus, sus.end())); };
+//template <typename C, typename V>
+//  requires is_sus<C> and is_vector<V> and (std::is_same_v<typename C::value_type, typename V::value_type>)
+//inline void operator+=(C& sus, const V& vec)
+//  { std::copy(vec.cbegin(), vec.cend(), std::inserter(sus, sus.end())); };
+
+/// add all the elements of a [vector] container to a set or unordered set
+template <typename C, typename T>
+inline void operator+=(C& sus, T&& container)
+  requires is_sus<C> and is_vector<T> and (std::is_same_v<base_type<typename C::key_type>, base_type<typename T::value_type> >)
+{ std::for_each( container.begin(), container.end(), [&sus] (auto&& element) { sus += std::forward<typename T::value_type>(element); } ); }
+
+/// add all the elements of a [vector] container to a set or unordered set
+template <typename C, typename T>
+inline void operator+=(C& sus, const T& container)
+  requires is_sus<C> and is_vector<T> and (std::is_same_v<base_type<typename C::key_type>, base_type<typename T::value_type> >)
+{ std::for_each( container.begin(), container.end(), [&sus] (const auto& element) { sus += element; } ); }
+//{ sus.append_range(container); }
 
 /*! \brief              Remove an element from a set, map, unordered set or unordered map
     \param  sus         destination set or unordered set
@@ -1312,9 +1328,12 @@ inline void operator+=(MUMD& dest, const MUMS& src)
 */
 template <typename V>
   requires (is_vector<V>)
-void operator+=(V& dest, V&& src)
-  { dest.reserve(dest.size() + src.size());
-    dest.insert(dest.end(), src.begin(), src.end());
+inline void operator+=(V& dest, V&& src)
+//  { dest.reserve(dest.size() + src.size());
+//    dest.insert(dest.end(), src.begin(), src.end());
+//  }
+  { dest.append_range(src);
+//    dest.insert(dest.end(), src.begin(), src.end());
   }
 
 /*! \brief        Append one vector to another
@@ -1322,12 +1341,14 @@ void operator+=(V& dest, V&& src)
     \param  src   source vector
     \return       <i>dest</i> with <i>src</i> appended
 */
+#if 0
 template <typename V>
   requires (is_vector<V>)
 void operator+=(V& dest, const V& src)
   { dest.reserve(dest.size() + src.size());
     dest.insert(dest.end(), src.begin(), src.end());
   }
+#endif
 
 /*! \brief        Concatenate two vectors
     \param  dest  destination vector
@@ -1337,12 +1358,15 @@ void operator+=(V& dest, const V& src)
 template <typename V>
   requires (is_vector<V>)
 V operator+(const V& v1, V&& v2)
-{ V rv(v1.size() + v2.size());
+{ V tmp(v1.size() + v2.size());
 
-  rv = v1;
-  rv += std::forward<V>(v2);
+//  rv = v1;
+//  rv += std::forward<V>(v2);
   
-  return rv;
+//  return rv;
+  tmp = v1;
+
+  return tmp += v2;
 }
 
 /*! \brief        Concatenate two vectors
@@ -1350,6 +1374,7 @@ V operator+(const V& v1, V&& v2)
     \param  src   source vector
     \return       <i>dest</i> with <i>src</i> appended
 */
+#if 0
 template <typename V> requires (is_vector<V>)
 V operator+(const V& v1, const V& v2)
 { V rv(v1.size() + v2.size());
@@ -1359,6 +1384,7 @@ V operator+(const V& v1, const V& v2)
   
   return rv;
 }
+#endif
 
 /*! \brief        Add all the elements of a SUS to a vector
     \param  dest  destination vector
@@ -1369,10 +1395,11 @@ V operator+(const V& v1, const V& v2)
 */
 template <typename V, typename SUS>
   requires (is_vector<V>) and (is_sus<SUS>) and (std::is_same_v<base_type<typename V::value_type>, base_type<typename SUS::value_type>>)
-void operator+=(V& vec, const SUS& sus)
-{ vec.reserve(vec.size() + sus.size());
+inline void operator+=(V& vec, const SUS& sus)
+{ //vec.reserve(vec.size() + sus.size());
 
-  COPY_ALL(sus, back_inserter(vec));
+  //COPY_ALL(sus, back_inserter(vec));
+  vec.append_range(sus);
 }
 
 /*! \brief              Add an element to a vector
@@ -1403,7 +1430,7 @@ auto operator+(const S& s1, E&& element) -> S
 
   rv.insert(std::forward<E>(element));
   
-  return rv; 
+  return rv;
 }
 
 /*! \brief              Add a string_view element to a set or unordered set or strings
@@ -1736,7 +1763,8 @@ template <typename RTYPE, typename S>
 auto VALUES(const S& s) -> std::vector<typename S::value_type>
 { std::vector<typename S::value_type> rv;
 
-  FOR_ALL(s, [&rv] (const typename S::value_type& v) { rv += v; });
+//  FOR_ALL(s, [&rv] (const typename S::value_type& v) { rv += v; });
+  rv.append_range(s);
 
   return rv;
 }

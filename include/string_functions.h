@@ -1200,19 +1200,20 @@ template <typename STYPE>
 inline auto delimited_substrings(const std::string_view cs, const std::pair<char, char> delims, const DELIMITERS return_delimiters) -> std::vector<STYPE>
   { return delimited_substrings <STYPE> (cs, delims.first, delims.second, return_delimiters);  }
 
-/*! \brief          Join the elements of a container of strings, using a provided separator
-    \param  ct      container of strings
-    \param  sep     separator inserted between the elements of <i>vec</i>
+/*! \brief          Join the elements of a container of strings, or the characters in a single string, using a provided separator
+    \param  ct      container of strings or single string
+    \param  sep     separator inserted between the elements of <i>ct</i>
     \return         all the elements of <i>ct</i>, concatenated, but with <i>sep</i> inserted between elements
 */
 template <typename T, typename U>
-std::string join(const T& ct, const U sep)
-  requires (is_string<typename T::value_type>)
+//std::string join(const T& ct, const U sep)
+std::string join(const T& ct, U&& sep)
+  requires (is_ssv<T> or (is_string<typename T::value_type>) )
 { std::string rv { };
 
   for (auto cit { ct.cbegin() }; cit != ct.cend(); ++cit)
   { if (cit != ct.cbegin())               // add separator before all elements except the first
-      rv += sep;
+      rv += std::forward<U>(sep);
 
     rv += (*cit);
   }
@@ -1222,7 +1223,7 @@ std::string join(const T& ct, const U sep)
 
 /*! \brief          Join the elements of a container of elements convertible to strings, using a provided separator
     \param  ct      container of elements convertible to strings
-    \param  sep     separator inserted between the elements of <i>vec</i>
+    \param  sep     separator inserted between the elements of <i>ct</i>
     \return         all the elements of <i>ct</i>, converted to strings and concatenated, but with <i>sep</i> inserted between elements
 */
 template <typename T, typename U>
@@ -1239,6 +1240,24 @@ std::string join(const T& ct, const U sep)
 
   return rv;
 }
+
+#if 0
+template <typename T, typename U>
+//std::string join(const T& ct, const U sep)
+std::string join(const T& ct, U&& sep)
+  requires (is_ssv<T>)
+{ std::string rv { };
+
+  for (auto cit { ct.cbegin() }; cit != ct.cend(); ++cit)
+  { if (cit != ct.cbegin())               // add separator before all elements except the first
+      rv += std::forward<U>(sep);
+
+    rv += (*cit);
+  }
+
+  return rv;
+}
+#endif
 
 /*! \brief          Centre a string
     \param  str     string to be centred
@@ -1583,6 +1602,32 @@ inline std::string delimit(const std::string_view str, const char delim_1, const
 */
 inline std::string delimit(const std::string_view str, const std::pair<char, char>& delims)
   { return (delims.first + str + delims.second); }
+
+/*! \brief              Surround a character with delimiters
+    \param  c           character
+    \param  delim_1     opening delimiter
+    \param  delim_2     closing delimiter
+    \return             <i>c</i> preceded by <i>delim_1</i> and followed by <i>delim_2</i>
+*/
+inline std::string delimit(const char c, const std::string_view delim_1, const std::string_view delim_2)
+  { return (std::string { delim_1 } + c + delim_2); }
+
+/*! \brief              Surround a character with delimiters
+    \param  c           character
+    \param  delim_1     opening delimiter
+    \param  delim_2     closing delimiter
+    \return             <i>c</i> preceded by <i>delim_1</i> and followed by <i>delim_2</i>
+*/
+inline std::string delimit(const char c, const char delim_1, const char delim_2)
+  { return (std::string { delim_1 } + c + delim_2); }
+
+/*! \brief              Surround a character with delimiters
+    \param  c           character
+    \param  delims      opening and closing delimiters
+    \return             <i>c</i> preceded by <i>delims.first</i> and followed by <i>delims.second</i>
+*/
+inline std::string delimit(const char c, const std::pair<char, char>& delims)
+  { return (std::string { delims.first } + c + delims.second); }
 
 /*! \brief              Perform a case-insensitive search for a substring
     \param  str         string to search

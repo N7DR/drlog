@@ -1,4 +1,4 @@
-// $Id: autocorrect.h 299 2026-07-26 20:18:51Z  $
+// $Id: autocorrect.h 302 2026-11-15 16:44:41Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -210,7 +210,7 @@ public:
 /*! \brief          Generate a single string from a pair of calls
     \param  call1   first call
     \param  call2   second call
-    \return         single string to be used as index into sets
+    \return         single string to be used as index into sets: "call1+call2"
 
     Returns the same string for (call1, call2) and (call2, call1)
 */

@@ -1,4 +1,4 @@
-// $Id: cw_buffer.h 290 2026-03-30 15:48:47Z  $
+// $Id: cw_buffer.h 300 2026-09-20 15:46:17Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html

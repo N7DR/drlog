@@ -1,4 +1,4 @@
-// $Id: socket_support.cpp 286 2026-03-09 00:55:25Z  $
+// $Id: socket_support.cpp 302 2026-11-15 16:44:41Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -219,9 +219,13 @@ tcp_socket::tcp_socket(SOCKET* sp)
 //                       const unsigned int destination_port,
 //                       const string& source_address,
 //                       const unsigned int retry_time_in_seconds) :
+//tcp_socket::tcp_socket(const string_view destination_ip_address_or_fqdn,
+//                       const unsigned int destination_port,
+//                       const string& source_address,
+//                       const unsigned int retry_time_in_seconds) :
 tcp_socket::tcp_socket(const string_view destination_ip_address_or_fqdn,
                        const unsigned int destination_port,
-                       const string& source_address,
+                       const string_view source_address,
                        const unsigned int retry_time_in_seconds) :
   _sock(::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP))
 { try
@@ -352,35 +356,40 @@ void tcp_socket::new_socket(void)
     \param  local_address   address to which the socket is to be bound
 */
 void tcp_socket::bind(const sockaddr_storage& local_address)
-{ SAFELOCK(_tcp_socket);
+{ const string address { dotted_decimal_address(*(sockaddr*)(&local_address)) };
+
+  SAFELOCK(_tcp_socket);
+
 
   if (const int status { ::bind(_sock, (sockaddr*)&local_address, sizeof(local_address)) }; status)
-  { const string address { dotted_decimal_address(*(sockaddr*)(&local_address)) };
-
-    ost << "Bind error; errno = " << ::to_string(errno) << "; "s << strerror(errno) << "; address = "s << address << endl;
+  { ost << "Bind error; errno = " << ::to_string(errno) << "; "s << strerror(errno) << "; address = "s << address << endl;
 
     throw socket_support_error(SOCKET_SUPPORT_BIND_ERROR, "Bind error; errno = "s + ::to_string(errno) + "; "s + strerror(errno) + "; address = "s + address);
   }
 
   _bound_address = local_address;
+
+  ost << "tcp socket successfully bound to: " << address << endl;
 }
 
 /*! \brief          Connect to the far end
     \param  adr     distal address
 */
 void tcp_socket::destination(const sockaddr_storage& adr)
-{ SAFELOCK(_tcp_socket);
+{ const string       address { dotted_decimal_address(*(sockaddr*)(&adr)) };
+  const unsigned int p       { port(*(sockaddr*)(&adr)) };
+
+  SAFELOCK(_tcp_socket);
 
   if (const int status { ::connect(_sock, (sockaddr*)(&adr), sizeof(adr)) }; status == 0)
   { _destination = adr; 
     _destination_is_set = true;
+
+    ost << "tcp_socket destination successfully set to: " << address << "; port "s << ::to_string(p) << endl;
   }
   else
   { ost << "unable to connect to destination in tcp_socket::destination()" << endl;
     _destination_is_set = false;
-  
-    const string       address { dotted_decimal_address(*(sockaddr*)(&adr)) };
-    const unsigned int p       { port(*(sockaddr*)(&adr)) };
   
     throw socket_support_error(SOCKET_SUPPORT_CONNECT_ERROR, "Status "s + ::to_string(errno) + " received from ::connect; "s + strerror(errno) + " while trying to connect to address "s 
                                                                + address + "; port "s + ::to_string(p));
@@ -395,6 +404,9 @@ void tcp_socket::destination(const sockaddr_storage& adr)
 */
 void tcp_socket::destination(const sockaddr_storage& adr, const unsigned long timeout_secs)
 { struct timeval timeout { static_cast<time_t>(timeout_secs), 0L };
+
+  const string       address { dotted_decimal_address(*(sockaddr*)(&adr)) };
+  const unsigned int p       { port(*(sockaddr*)(&adr)) };
 
   SAFELOCK(_tcp_socket);
 
@@ -413,12 +425,11 @@ void tcp_socket::destination(const sockaddr_storage& adr, const unsigned long ti
   if (status == 0)        // all OK
   { _destination = adr;
     _destination_is_set = true;
+
+    ost << "tcp_socket destination successfully set to: " << address << "; port "s << ::to_string(p) << " before timeout" << endl;
   }
   else
   { _destination_is_set = false;
-
-    const string       address { dotted_decimal_address(*(sockaddr*)(&adr)) };
-    const unsigned int p       { port(*(sockaddr*)(&adr)) };
 
     if (errno != EINPROGRESS)
       throw socket_support_error(SOCKET_SUPPORT_CONNECT_ERROR,
@@ -567,8 +578,8 @@ string tcp_socket::read(const unsigned long timeout_secs) const
 
       int status;
 
-      int error_count { 0 };
-      bool retry { false };
+      int  error_count { 0 };
+      bool retry       { false };
   
       do
       { retry = false;
@@ -752,30 +763,6 @@ void tcp_socket::keep_alive(const unsigned int idle, const unsigned int retry, c
   keep_alive_max_retries(n);
 }
 
-/*! \brief          Set or unset the re-use of the socket
-    \param  torf    whether to allow re-use
-
-    Throws a tcp_socket_error if an error occurs
-*/
-//void tcp_socket::reuse(const bool torf)
-//{ const int optval { torf ? 1 : 0 };
-//
-//  SAFELOCK(_tcp_socket);
-//
-//  if ( setsockopt(_sock, SOL_SOCKET, SO_REUSEADDR, (char*)&optval, sizeof(optval)) )
-//    throw tcp_socket_error(TCP_SOCKET_UNABLE_TO_SET_OPTION, "Error setting SO_REUSEADDR"s);
-//}
-
-//void tcp_socket::allow_reuse(void)
-//{ _reuse(true);
-//  const int optval { torf ? 1 : 0 };
-//
-//  SAFELOCK(_tcp_socket);
-//
-//  if ( setsockopt(_sock, SOL_SOCKET, SO_REUSEADDR, (char*)&optval, sizeof(optval)) )
-//    throw tcp_socket_error(TCP_SOCKET_UNABLE_TO_SET_OPTION, "Error setting SO_REUSEADDR"s);
-//}
-
 /*! \brief    Get the lingering state of the socket
     \return   whether linger is enabled and, if so, the value in seconds
 
@@ -826,8 +813,6 @@ void tcp_socket::linger(const bool torf, const int secs)
     throw tcp_socket_error(TCP_SOCKET_UNABLE_TO_SET_OPTION, "Error setting SO_LINGER"s);
 }
 
-/// Human-readable string description of the status of the socket
-//string tcp_socket::to_string(void) const
 /*! \brief        Human-readable string description of the status of the socket
     \param  pre   string to prepend
     \param  post  string to append
@@ -842,8 +827,8 @@ string tcp_socket::to_string(const string_view pre, const string_view post) cons
   else
     rv += "destination is not set"s + EOL;
 
-  rv += "closure will "s + (_force_closure ? ""s : "NOT "s) + "be forced"s  + EOL;
-  rv += "socket was "s + (_preexisting_socket ? ""s : "NOT "s) + "pre-existing"s  + EOL;
+  rv += "closure will "s + (_force_closure ? EMPTY_STR : "NOT "s) + "be forced"s  + EOL;
+  rv += "socket was "s + (_preexisting_socket ? EMPTY_STR : "NOT "s) + "pre-existing"s  + EOL;
   rv += "encapsulated socket number: "s + ::to_string(_sock) + EOL;
   rv += "timout in tenths of a second: "s + ::to_string(_timeout_in_tenths) + EOL;
 
@@ -1144,8 +1129,7 @@ void flush_read_socket(SOCKET& sock)
   sockaddr_storage ps_sockaddr;                                // unused but needed in recvfrom
 
   while (select(max_socket_number, &ps_set, NULL, NULL, &timeout) == 1)
-  { //recvfrom(sock, socket_buffer, 1024, 0, (sockaddr*)&ps_sockaddr, &from_length); // socket_status = recvfrom(in_socket, &(socket_buffer[0]), buffer_length_for_reply, 0, (sockaddr*)&ps_sockaddr, &from_length);
-    recvfrom(sock, &(socket_buffer[0]), BUFFER_SIZE, 0, (sockaddr*)&ps_sockaddr, &from_length);
+  { recvfrom(sock, &(socket_buffer[0]), BUFFER_SIZE, 0, (sockaddr*)&ps_sockaddr, &from_length);
 
 // reset the timeout
     timeout = { 0, 0 };
@@ -1203,17 +1187,15 @@ sockaddr_in to_sockaddr_in(const sockaddr_storage& ss)
     Throws exception if the name cannot be resolved. Uses gethostbyname_r() to perform the lookup.
     <i>n_tries</i> is present because gethostbyname_r() cannot be relied on to complete a remote
     lookup before deciding to return with an error.
-
-    Cannot use string_view because gethostbyname_r() requires a null-terminated C-string
 */
 string name_to_dotted_decimal(const string_view fqdn, const unsigned int n_tries)
-{ constexpr std::chrono::duration RETRY_TIME { 1s };       // period between retries
-  constexpr int                   BUF_LEN    { 2048 };
+{ constexpr duration RETRY_TIME { 1s };       // period between retries
+  constexpr int      BUF_LEN    { 2048 };
 
   if (fqdn.empty())                  // gethostbyname (at least on Windows) is hosed if one calls it with null string
     throw socket_support_error(SOCKET_SUPPORT_WRONG_PROTOCOL, "Asked to look up empty name"s);
 
-  const string fqdn_str { fqdn };
+  const string fqdn_str { fqdn };         // needed for system calls
   const size_t buflen   { BUF_LEN };
 
   struct hostent ret;

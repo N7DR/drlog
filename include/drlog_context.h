@@ -1,4 +1,4 @@
-// $Id: drlog_context.h 299 2026-07-26 20:18:51Z  $
+// $Id: drlog_context.h 302 2026-11-15 16:44:41Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -234,11 +234,7 @@ protected:
   STRING_SET                                       _post_monitor_calls       { };               ///< calls to be monitored
   STRING_SET                                       _posted_by_continents     { };               ///< continents for POSTED BY window (empty => all DX continents)
   unsigned int                                     _ptt_delay                { 25 };            ///< PTT delay in milliseconds ( 0 => PTT disabled)
-//  bool                                             _p3                       { false };         ///< is a P3 available?
   bool                                             _p3_ignore_checksum_error { false };         ///< should checksum errors be ignored when acquiring P3 screendumps?
-//  std::string                                      _p3_snapshot_file         { "P3"s };         ///< base name of file for P3 snapshot
-//  unsigned int                                     _p3_span_cq               { 0 };             ///< P3 span in CQ mode, in kHz (0 = no default span)
-//  unsigned int                                     _p3_span_sap              { 0 };             ///< P3 span in SAP mode, in kHz (0 = no default span)
 
   std::string                                  _qsl_message                             { };                            ///< confirmation message at end of QSO
   bool                                         _qso_multiple_bands                      { false };                      ///< whether OK to work station on another band
@@ -300,7 +296,6 @@ protected:
 
   bool                                         _sync_keyer                              { false };                          ///< whether to synchronise the rig keyer speed with the computer
   bool                                         _test                                    { false };                          ///< whether to put rig in TEST mode
-//  char                                         _thousands_separator                     { ',' };                            ///< character used as thousands separator in numbers
   char                                         _thousands_separator                     { COMMA };                            ///< character used as thousands separator in numbers
 
   bool                                         _uba_bonus                               { false };                          ///< whether to add UBA bonus QSO points

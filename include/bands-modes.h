@@ -1,4 +1,4 @@
-// $Id: bands-modes.h 299 2026-07-26 20:18:51Z  $
+// $Id: bands-modes.h 302 2026-11-15 16:44:41Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -128,6 +128,10 @@ static const std::array<std::string, NUMBER_OF_MODES> MODE_NAME = { "CW"s,
 inline std::string to_string(const MODE m)
   { return MODE_NAME.at(to_uint(m)); }
 
+// convert from MODE to string
+inline std::string mode_name(const MODE m)
+  { return to_string(m); }
+
 /// generate the mode from a name
 static const FLAT_STRING_MAP<MODE> MODE_FROM_NAME { { "CW"s,   MODE_CW },
                                                     { "SSB"s,  MODE_SSB },
@@ -164,7 +168,7 @@ class frequency;
 extern const std::unordered_map<bandmode, frequency > DEFAULT_FREQUENCIES;    ///< default frequencies, per-band and per-mode
 
 // forward declaration
-template<class T> /* const */ BAND to_BAND(T f);
+template<class T> BAND to_BAND(T f);
 
 /*! \brief      Return the lower edge of a band
     \param  b   target band
@@ -208,7 +212,7 @@ public:
     Must be in the header file because it's constexpr
     (and must be constexpr to allow constexpr use of string literals)
 */
-  constexpr frequency(const double f, const FREQUENCY_UNIT unit)
+  constexpr frequency(const long double f, const FREQUENCY_UNIT unit)
   { switch (unit)
     { case FREQUENCY_UNIT::HZ :
         _hz = static_cast<HZ_TYPE>(f + 0.5);
@@ -331,11 +335,8 @@ public:
 
 /// serialise
   template<typename Archive>
-  void serialize(Archive& ar, [[maybe_unused]] const unsigned int version)
-    { //unsigned int v { version };   // dummy; for now, version isn't used
-      //v = v + 0;
-
-      ar & _hz;
+  inline void serialize(Archive& ar, [[maybe_unused]] const unsigned int version)
+    { ar & _hz;
     }
 };
 

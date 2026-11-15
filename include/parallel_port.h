@@ -1,4 +1,4 @@
-// $Id: parallel_port.h 223 2023-07-30 13:37:25Z  $
+// $Id: parallel_port.h 300 2026-09-20 15:46:17Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html

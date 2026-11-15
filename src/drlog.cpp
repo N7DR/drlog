@@ -1,4 +1,4 @@
-// $Id: drlog.cpp 299 2026-07-26 20:18:51Z  $
+// $Id: drlog.cpp 302 2026-11-15 16:44:41Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -90,7 +90,8 @@ enum class KNOWN_MULT { FORCE_KNOWN,
                         NO_FORCE_KNOWN
                       };
 
-time_log <std::chrono::milliseconds> global_timer;        // so that we have access to how long we've been running, if we need it
+//time_log <std::chrono::milliseconds> global_timer;        // so that we have access to how long we've been running, if we need it
+time_log <milliseconds> global_timer;        // so that we have access to how long we've been running, if we need it
 
 // write the value of the global timer (in milliseconds) to the logfile
 inline void log_timer(const string_view str)
@@ -98,10 +99,7 @@ inline void log_timer(const string_view str)
 
 // needed for WRAPPER_3 definition of memory_entry
 inline ostream& operator<<(ostream& ost, const DRLOG_MODE& dm)
-{ return (ost << ( (dm == DRLOG_MODE::CQ) ? 'C' : 'S' ));
-
-//  return ost;
-}
+  { return (ost << ( (dm == DRLOG_MODE::CQ) ? 'C' : 'S' )); }
 
 constexpr string OUTPUT_FILENAME { "output.txt"s };    ///< file to which debugging output is directed
 
@@ -454,12 +452,12 @@ string                  self_spotting_text    { };          ///< text in comment
 int                     shift_delta_cw;                     ///< step size for changing RIT (forced positive) -- CW
 int                     shift_delta_ssb;                    ///< step size for changing RIT (forced positive) -- SSB
 unsigned int            shift_poll           { 0 };         ///< polling interval for SHIFT keys
-//int                     ssb_bandwidth_narrow { 1600 };      ///< narrow SSB bandwidth, in Hz
 frequency               ssb_bandwidth_narrow { 1600_Hz };   ///< narrow SSB bandwidth
-//int                     ssb_bandwidth_wide   { 1800 };      ///< wide SSB bandwidth, in Hz
 frequency               ssb_bandwidth_wide   { 1800_Hz };   ///< narrow SSB bandwidth
-int                     ssb_centre_narrow    { 1300 };      ///< narrow SSB bandwidth centre frequency, in Hz
-int                     ssb_centre_wide      { 1500 };      ///< wide SSB bandwidth centre frequency, in Hz
+//int                     ssb_centre_narrow    { 1300 };      ///< narrow SSB bandwidth centre frequency, in Hz
+//int                     ssb_centre_wide      { 1500 };      ///< wide SSB bandwidth centre frequency, in Hz
+frequency                     ssb_centre_narrow    { 1300_Hz };      ///< narrow SSB bandwidth centre frequency, in Hz
+frequency                     ssb_centre_wide      { 1500_Hz };      ///< wide SSB bandwidth centre frequency, in Hz
 running_statistics      statistics;                         ///< all the QSO statistics to date
 
 map<thread::id, string> thread_map          { };            ///< map C++ thread_id to thread name
@@ -997,8 +995,8 @@ int main(int argc, char** argv)
     shift_poll                      = context.shift_poll();
     ssb_bandwidth_narrow            = frequency(context.ssb_bandwidth_narrow());
     ssb_bandwidth_wide              = frequency(context.ssb_bandwidth_wide());
-    ssb_centre_narrow               = context.ssb_centre_narrow();
-    ssb_centre_wide                 = context.ssb_centre_wide();
+    ssb_centre_narrow               = frequency(context.ssb_centre_narrow());
+    ssb_centre_wide                 = frequency(context.ssb_centre_wide());
 
     xscp_sort                       = context.xscp_sort();
 
@@ -1317,7 +1315,8 @@ int main(int argc, char** argv)
 
 // now the individual bands
         for (BAND b { MIN_BAND }; b <= MAX_BAND; b = (BAND)((int)b + 1))
-          FOR_ALL(calls_from_do_not_show_file(b), [&bm = bandmaps[static_cast<unsigned int>(b)]] (const auto& callsign) { bm.do_not_add(callsign); });
+//          FOR_ALL(calls_from_do_not_show_file(b), [&bm = bandmaps[static_cast<unsigned int>(b)]] (const auto& callsign) { bm.do_not_add(callsign); });
+          FOR_ALL(calls_from_do_not_show_file(b), [&bm = bandmaps[to_uint(b)]] (const auto& callsign) { bm.do_not_add(callsign); });
       }
 
 // set the RBN threshold for each bandmap
@@ -1336,7 +1335,8 @@ int main(int argc, char** argv)
 
 // add my marker to each bandmap
       for (const auto b : permitted_bands)
-      { bandmap&      bm { bandmaps[static_cast<unsigned int>(b)] };
+      { //bandmap&      bm { bandmaps[static_cast<unsigned int>(b)] };
+        bandmap&      bm { bandmaps[to_uint(b)] };
         bandmap_entry be { my_bandmap_entry };
 
         if (b == current_band)
@@ -1751,8 +1751,7 @@ int main(int argc, char** argv)
 
 //      if (bandmaps.size() > static_cast<unsigned int>(cur_band))     // should always be true; test is to ensure next line is OK
       if (bandmaps.size() > to_uint(cur_band))     // should always be true; test is to ensure next line is OK
-      { //bandmap& bm { bandmaps[static_cast<unsigned int>(cur_band)] };                   // use map for current band, so column offset is correct
-        bandmap& bm { bandmaps[to_uint(cur_band)] };                   // use map for current band, so column offset is correct
+      { bandmap& bm { bandmaps[to_uint(cur_band)] };                   // use map for current band, so column offset is correct
 
         bm.filter_enabled(context.bandmap_filter_enabled());
         bm.filter_hide(context.bandmap_filter_hide());
@@ -2557,26 +2556,35 @@ void process_rbn_info(window* wclp, window* wcmp, dx_cluster* dcp, running_stati
       }
     }
 
-    if (new_input.empty())
+    if (new_input.empty())                // no input waiting to be moved to the buffer for processing; so process the buffer
     { const auto time_since_data_last_received { rbn.time_since_data_last_received() };
 
       if (time_since_data_last_received > 60s)
-      { //const string  msg       { "NO DATA RECEIVED FOR "s + to_string(N_SECONDS(time_since_data_last_received)) + " SECONDS"s };
-        const int     bg_colour      { cluster_line_win.bg() };
-        const int     fg_colour      { cluster_line_win.fg() };
-        const seconds timeout        { is_rbn ? context.rbn_timeout() : context.cluster_timeout() };
-        const seconds time_to_reset  { timeout - time_since_data_last_received };
-        const string  reset_unit_str { (N_SECONDS(time_to_reset) == 1) ? " SECOND"s : " SECONDS"s };
+      { const int     bg_colour { cluster_line_win.bg() };
+        const int     fg_colour { cluster_line_win.fg() };
+        const seconds timeout   { is_rbn ? context.rbn_timeout() : context.cluster_timeout() };
 
-//        const string  msg           { "NO DATA RECEIVED FOR "s + to_string(N_SECONDS(time_since_data_last_received)) + " SECONDS; RESET IN "s + to_string(N_SECONDS(time_to_reset)) + " SECONDS"};
-        const string  msg           { "NO DATA RECEIVED FOR "s + to_string(N_SECONDS(time_since_data_last_received)) + " SECONDS; RESET IN "s + to_string(N_SECONDS(time_to_reset)) + reset_unit_str};
+ //       seconds time_to_reset  { timeout - time_since_data_last_received };                     // this can be negative, so will be changed in a moment
+        int  seconds_to_reset { N_SECONDS(timeout - time_since_data_last_received) };       // this can be negative, so will be changed in a moment
+        bool need_to_reset    { false };
+
+        while (seconds_to_reset < 0)                 // if we've passed time for a reset
+        { seconds_to_reset += N_SECONDS(timeout);
+          need_to_reset = true;
+        }
+
+        const string reset_unit_str { (seconds_to_reset == 1) ? " SECOND"s : " SECONDS"s };
+        const string msg            { need_to_reset ? ("NO DATA RECEIVED FOR "s + to_string(N_SECONDS(time_since_data_last_received)) + " SECONDS; RESET IN "s + to_string(seconds_to_reset) + reset_unit_str)
+                                                    : ("NO DATA RECEIVED FOR "s + to_string(N_SECONDS(time_since_data_last_received)) + " ABOUT TO ATTEMPT RESET") } ;
+//        const string msg            { "NO DATA RECEIVED FOR "s + to_string(N_SECONDS(time_since_data_last_received)) + " SECONDS; RESET IN "s + to_string(seconds_to_reset) + reset_unit_str};
 
         ost << to_upper(type_str) << ": " << msg << endl;
 
         cluster_line_win < WINDOW_CLEAR < COLOURS(COLOUR_RED, COLOUR_BLACK) < centre(msg, 0) <= COLOURS(fg_colour, bg_colour);
 
-// insert connection reset here if time_since_data_last_received.count() is "too large"
-        if (time_since_data_last_received > timeout)
+// insert connection reset here if time_since_data_last_received.count() is "too large";
+// maybe resets should occur in a separate thread that retries once per minute until it succeeds???
+        if (need_to_reset)
         { ost << "WARNING: " << type_str << " timeout exceeded; connection status = " << endl
                                                                            << "----------" << endl
                                                                            << rbn.connection_status() << endl
@@ -2597,13 +2605,13 @@ void process_rbn_info(window* wclp, window* wcmp, dx_cluster* dcp, running_stati
       }
     }
 
-    unprocessed_input += move(new_input);         // append the new unprocessed data
+    unprocessed_input += move(new_input);         // append the new unprocessed data (if any)
 
     string_view unprocessed_input_sv { unprocessed_input };
 
-    while (unprocessed_input_sv.contains(CRLF))                                     // look for EOL markers
-    { const size_t      posn { unprocessed_input_sv.find(CRLF) };                   // guaranteed to succeed
-      const string_view line { substring <string_view> (unprocessed_input_sv, 0, posn) };      // store the next unprocessed line
+    while (unprocessed_input_sv.contains(CRLF))                                             // look for EOL markers
+    { const size_t      posn { unprocessed_input_sv.find(CRLF) };                           // guaranteed to succeed
+      const string_view line { substring <string_view> (unprocessed_input_sv, 0, posn) };   // store the next unprocessed line
 
       unprocessed_input_sv = substring <string_view> (unprocessed_input_sv, line.length() + 2);  // delete the line (including the CRLF) from the unprocessed buffer
 
@@ -2800,8 +2808,7 @@ void process_rbn_info(window* wclp, window* wcmp, dx_cluster* dcp, running_stati
 
 // add the post to the correct bandmap unless it's a marked frequency
               if ( is_interesting_mode and (bandmap_show_marked_frequencies or !is_marked_frequency(marked_frequency_ranges, be.mode(), be.freq())) )
-              { auto insert_be { [&changed_bands] (const BAND dx_band, const bandmap_entry& be) { //bandmap_insertion_queues[static_cast<unsigned int>(dx_band)] += be;
-                                                                                                  bandmap_insertion_queues[to_uint(dx_band)] += be;
+              { auto insert_be { [&changed_bands] (const BAND dx_band, const bandmap_entry& be) { bandmap_insertion_queues[to_uint(dx_band)] += be;
                                                                                                   changed_bands += dx_band;      // mark band as changed
                                                                                                 } };
 
@@ -2830,20 +2837,24 @@ void process_rbn_info(window* wclp, window* wcmp, dx_cluster* dcp, running_stati
 
     unprocessed_input = unprocessed_input_sv;       // copy to the original owner of the data
 
+    constexpr duration INSERTION_QUEUE_DELAY { 1s };    // time to delay processing if things look busy
+
     while (ignore_next_process_insertion_queue)
     { ignore_next_process_insertion_queue = false;
       ost << NOW_TP() << ": pausing ALL processing insertion queue" << endl;
-      sleep_for(1s);                // give it time to be to be set to true again, if necessary
+      sleep_for(INSERTION_QUEUE_DELAY);                // give it time to be to be set to true again, if necessary
     }
 
     BAND displayed_band { bandmap_display_band };   // band to be displayed
 
     for (const BAND b : changed_bands)
     { if (b == displayed_band)
-      { while (ignore_next_process_insertion_queue)
+      {
+// possibly pause
+        while (ignore_next_process_insertion_queue)
         { ignore_next_process_insertion_queue = false;
           ost << NOW_TP() << ": delaying processing insertion queue" << endl;
-          sleep_for(1s);
+          sleep_for(INSERTION_QUEUE_DELAY);
         }
 
         displayed_band = bandmap_display_band;
@@ -3242,7 +3253,6 @@ void process_CALL_input(window* wp, const keyboard_event& e)
 
       ost << "Band change commanded: BAND " << (e.is_alt('b') ? "UP"s : "DOWN"s) << endl;
 
-//      time_log <std::chrono::milliseconds> tl;
       time_log<milliseconds> tl;
 
       try
@@ -3276,36 +3286,35 @@ void process_CALL_input(window* wp, const keyboard_event& e)
 
 // check that we're about to go to the correct band
         if (BAND(last_frequency) != new_band)
-        { //ost << "Error when attempting to change band; new band = " << new_band << ", band name = " << BAND_NAME[static_cast<unsigned int>(new_band)] << ", new frequency = " << last_frequency << endl;
-          ost << "Error when attempting to change band; new band = " << new_band << ", band name = " << ::to_string(new_band) << ", new frequency = " << last_frequency << endl;
+        { ost << "Error when attempting to change band; new band = " << new_band << ", band name = " << ::to_string(new_band) << ", new frequency = " << last_frequency << endl;
           alert("FREQUENCY ERROR WHEN CHANGING BAND");
         }
 
         rig_ptr -> rig_frequency(last_frequency);
 
-// confirm that it's really happened
+// confirm that the QSY has really happened
         { const auto f { rig_ptr -> rig_frequency() };
 
           ost << "new frequency we have moved to appears to be: " << f << endl;
-//          ost << "new band is supposed to be: " << new_band << ", band name = " << BAND_NAME[static_cast<unsigned int>(new_band)] << "m" << endl;
-//          ost << "new band is actually: " << BAND(f) << ", band name = " << BAND_NAME[static_cast<unsigned int>(BAND(f))] << "m" << endl;
+
           ost << "new band is supposed to be: " << new_band << ", band name = " << to_string(new_band) << "m" << endl;
           ost << "new band is actually: " << BAND(f) << ", band name = " << to_string(BAND(f)) << "m" << endl;
 
           ost << "the value of current_band is: " << static_cast<BAND>(current_band) << endl;
-//          ost << "the value of the current mode is: " << MODE_NAME.at(cur_mode) << endl;
-//          ost << "the value of the mode after band change is: " << MODE_NAME.at(rig_ptr -> rig_mode()) << endl;
           ost << "the value of the current mode is: " << ::to_string(cur_mode) << endl;
           ost << "the value of the mode after band change is: " << to_string(rig_ptr -> rig_mode()) << endl;
         }
 
 // make sure that it's in the right mode, since rigs can do weird things depending on what mode it was in the last time it was on this band
 // these are the commands that take a lot of time
-        rig_ptr -> rig_mode(dest_mode);
-        current_mode = dest_mode;
 
-//        ost << "the value of the mode after explicitly setting it to " << MODE_NAME[dest_mode] << " is: " << MODE_NAME.at(rig_ptr -> rig_mode()) << endl;
-        ost << "the value of the mode after explicitly setting it to " << to_string(dest_mode) << " is: " << to_string(rig_ptr -> rig_mode()) << endl;
+        if (dest_mode != current_mode)
+        { rig_ptr -> rig_mode(dest_mode);                   // ensure correct mode
+          current_mode = dest_mode;                         // global atomic
+ //         cur_mode = dest_mode;
+
+          ost << "the value of the mode after explicitly setting it to " << to_string(dest_mode) << " is: " << to_string(rig_ptr -> rig_mode()) << endl;
+        }
 
         enter_sap_mode();
         rig_ptr -> base_state();    // turn off RIT, split and sub-rx
@@ -3317,9 +3326,8 @@ void process_CALL_input(window* wp, const keyboard_event& e)
 // update bandmap
         FOR_ALL(bandmaps, [] (bandmap& bm) { bm.increment_version(); });  // to handle case of multiple quick band changes
 
-        bandmap& bm { bandmaps[static_cast<unsigned int>(new_band)] };
+        bandmap& bm { bandmaps[to_uint(new_band)] };
 
-//        ost << "displaying band map for band: " << BAND_NAME[static_cast<unsigned int>(new_band)] << 'm' << endl;
         ost << "displaying band map for band: " << to_string(new_band) << 'm' << endl;
 
         bandmap_display_band = new_band;
@@ -3439,7 +3447,8 @@ void process_CALL_input(window* wp, const keyboard_event& e)
   if (!processed and (e.symbol() == XK_F11))
   { const string contents { remove_peripheral_spaces <string> (win.read()) };  // can't use string_view here
 
-    bandmap& bm = bandmaps[static_cast<unsigned int>(cur_band)];        // use current bandmap to make it easier to display column offset
+//    bandmap& bm = bandmaps[static_cast<unsigned int>(cur_band)];        // use current bandmap to make it easier to display column offset
+    bandmap& bm = bandmaps[to_uint(cur_band)];        // use current bandmap to make it easier to display column offset
 
     if (contents.empty())     // cycle amongst OFF / HIDE / SHOW
     { if (bm.filter_enabled() and bm.filter_show())
@@ -3554,10 +3563,6 @@ void process_CALL_input(window* wp, const keyboard_event& e)
             set_bandmap_display_band(2);    // start at command[2]
         }
 
- //       BAND b = bandmap_display_band;   //bdb is atomic
-//        unsigned int tmp = static_cast<unsigned int>(b);
-
-//        win_bandmap <= bandmaps[at_int(bandmap_display_band)];
         win_bandmap <= bandmaps[to_int(bandmap_display_band)];
 
         goto FINISHED_PROCESSING_COMMAND;
@@ -3586,11 +3591,6 @@ void process_CALL_input(window* wp, const keyboard_event& e)
       { if (const auto posn { command.find(SPACE) }; posn != string_view::npos)
           FOR_ALL(bandmaps, [cull_function = from_string<int>(substring <string> (command, posn))] (bandmap& bm) { bm.cull_function(cull_function); } );
 
-//        BAND b = current_band;        // current_band is atomic
-//        unsigned int tmp = static_cast<unsigned int>(b);
-
-//        bandmap& bm { bandmaps[static_cast<unsigned int>(current_band.load())] };
-//        bandmap& bm { bandmaps[at_uint(current_band)] };
         bandmap& bm { bandmaps[to_uint(current_band)] };
 
         win_bandmap <= bm;
@@ -3641,11 +3641,8 @@ void process_CALL_input(window* wp, const keyboard_event& e)
         exit_drlog();
 
 // .R[n] or .MR[n]: recall memory and go there
-//      if ( ((command.size() == 2) and (command[0] == 'R')) or (command == "R"sv) )
       if ( ((command.size() == 2) and (command[0] == 'R')) or (command == "R"sv) or command.starts_with("MR"sv))
-      { const string_view cmd { command.starts_with("MR"sv) ? substring <string_view> (command, 1) : command };
-
-//        const unsigned int number { (command.size() == 2 ? from_string<unsigned int>(create_string(command[1])) : 0) };
+      { const string_view  cmd    { command.starts_with("MR"sv) ? substring <string_view> (command, 1) : command };
         const unsigned int number { (cmd.size() == 2 ? from_string<unsigned int>(create_string(command[1])) : 0) };
         const memory_entry me     { recall_memory(number) };
         const frequency&   freq   { me.freq() };
@@ -3708,10 +3705,6 @@ void process_CALL_input(window* wp, const keyboard_event& e)
 
           do_not_show(callsign);
 
-//          BAND b = current_band;        // current_band is atomic
-//          unsigned int tmp = static_cast<unsigned int>(b);
-
-//          win_bandmap <= bandmaps[at_uint(current_band)];
           win_bandmap <= bandmaps[to_uint(current_band)];
         }
 
@@ -3743,12 +3736,6 @@ void process_CALL_input(window* wp, const keyboard_event& e)
         else    // no band information
           rules.restore_original_score_bands();
 
-//        string bands_str { };
-
-//        FOR_ALL(rules.score_bands(), [&bands_str] (const BAND& b) { bands_str += (BAND_NAME[b] + SPACE); } );
-
-//        win_score_bands < WINDOW_CLEAR < "Score Bands: "s <= bands_str;
-//        win_score_bands < WINDOW_CLEAR < "Score Bands: "s <= join( SR::to<vector>(rules.score_bands() | SRV::transform([] (const BAND b) { return BAND_NAME[static_cast<unsigned int>(b)]; })), SPACE );
         win_score_bands < WINDOW_CLEAR < "Score Bands: "s <= join(rules.score_bands(), SPACE);
 
         rescore(rules);
@@ -3782,12 +3769,6 @@ void process_CALL_input(window* wp, const keyboard_event& e)
         else    // no mode information
           rules.restore_original_score_modes();
 
-//        string modes_str { };
-
-//        FOR_ALL(rules.score_modes(), [&modes_str] (const MODE m) { modes_str += (MODE_NAME[m] + SPACE); } );
-
-//
-//        win_score_modes < WINDOW_CLEAR < "Score Modes: "s <= join( SR::to<vector>(rules.score_modes() | SRV::transform([] (const MODE m) { return MODE_NAME[m]; })), SPACE );
         win_score_modes < WINDOW_CLEAR < "Score Modes: "s <= join(rules.score_modes(), SPACE);
 
         rescore(rules);
@@ -3846,7 +3827,7 @@ FINISHED_PROCESSING_COMMAND:
     { const bool contains_letter { contains_upper_case_letter(contents) };
 
       if (!contains_letter)                                        // try to parse as frequency
-      { const bool contains_plus  { (contents[0] == PLUS) };        // '+' can be entered from the keypad w/o using shift
+      { const bool contains_plus  { (contents[0] == PLUS) };       // '+' can be entered from the keypad w/o using shift
         const bool contains_minus { (contents[0] == MINUS) };
 
         double value { from_string<double>(contents) };      // what happens when contents can't be parsed as a number?
@@ -3935,8 +3916,10 @@ FINISHED_PROCESSING_COMMAND:
 
               current_band = new_band;
 
-              bandmap& bm { bandmaps[static_cast<unsigned int>(new_band)] };
-              win_bandmap <= bm;
+//              bandmap& bm { bandmaps[static_cast<unsigned int>(new_band)] };
+//              win_bandmap <= bm;
+
+              win_bandmap <= bandmaps[to_uint(new_band)];
 
 // update displays of needed mults
               update_remaining_callsign_mults_window(statistics, string { }, cur_band, m);
@@ -4094,7 +4077,7 @@ FINISHED_PROCESSING_COMMAND:
         win_exchange <= exchange_str;
 
         if (home_exchange_window and !exchange_str.empty())
-          win_exchange < CURSOR_START_OF_LINE < SPACE_STR <= CURSOR_START_OF_LINE;
+          win_exchange < CURSOR_START_OF_LINE < SPACE <= CURSOR_START_OF_LINE;
 
         win_exchange.insert(true);          // force EXCHANGE window into INSERT mode
         set_active_window(ACTIVE_WINDOW::EXCHANGE);
@@ -4145,10 +4128,6 @@ FINISHED_PROCESSING_COMMAND:
 // assume it's a call -- look for the same call in the current bandmap, as displayed
     bandmap_entry be;               // default entry
 
-//    BAND b = current_band;
-//    unsigned int tmp = static_cast<unsigned int>(b);
-
-//    const BM_ENTRIES entries { bandmaps[at_uint(current_band)].displayed_entries() };
     const BM_ENTRIES entries { bandmaps[to_uint(current_band)].displayed_entries() };
 
     if (const auto cit { FIND_IF(entries, [&original_contents] (const bandmap_entry& be) { return (be.callsign() == original_contents); }) }; cit != entries.cend())
@@ -4254,7 +4233,8 @@ FINISHED_PROCESSING_COMMAND:
         be.calculate_mult_status(rules, statistics);
         be.is_needed(is_needed);
 
-        bandmap& bandmap_this_band { bandmaps[static_cast<unsigned int>(cur_band)] };
+//        bandmap& bandmap_this_band { bandmaps[static_cast<unsigned int>(cur_band)] };
+        bandmap& bandmap_this_band { bandmaps[to_uint(cur_band)] };
 
         bandmap_this_band += be;
         win_bandmap <= bandmap_this_band;
@@ -4344,10 +4324,12 @@ FINISHED_PROCESSING_COMMAND:
   if (!processed and (e.is_alt(SEMICOLON) or e.is_alt(APOSTROPHE)))
   { if (drlog_mode == DRLOG_MODE::SAP)                              // do nothing in CQ mode
     { ignore_next_poll = true;                                      // briefly inhibit window updates from rig polling; possibly move this into process_bandmap_function()
-      ignore_next_process_insertion_queue = true;
+      ignore_next_process_insertion_queue = true;                   // signal the insertion queue to delay processing
+
       update_quick_qsy();
 
-      const int16_t nskip { static_cast<int16_t>( (bandmaps[static_cast<unsigned int>(cur_band)].cull_function() == 1) ? (win_bandmap.height() - 1) : 24 ) };
+//      const int16_t nskip { static_cast<int16_t>( (bandmaps[static_cast<unsigned int>(cur_band)].cull_function() == 1) ? (win_bandmap.height() - 1) : 24 ) };
+      const int16_t nskip { static_cast<int16_t>( (bandmaps[to_uint(cur_band)].cull_function() == 1) ? (win_bandmap.height() - 1) : 24 ) };
 
       processed = process_bandmap_function(e.is_alt(SEMICOLON) ? BANDMAP_DIRECTION::DOWN : BANDMAP_DIRECTION::UP, nskip);  // move by (nskip + 1) stations
     }
@@ -4406,10 +4388,6 @@ FINISHED_PROCESSING_COMMAND:
                                                      bm += be; 
                                                  });
 
-//          const BAND b = bandmap_display_band;
-//          const unsigned int tmp = static_cast<unsigned int>(b);
-
-//          if (&bm == &(bandmaps[at_uint(bandmap_display_band)]))   // re-display currently displayed bandmap
           if (&bm == &(bandmaps[to_uint(bandmap_display_band)]))   // re-display currently displayed bandmap
             win_bandmap <= bm;
         }
@@ -4574,10 +4552,6 @@ FINISHED_PROCESSING_COMMAND:
   if (!processed and e.symbol() == XK_KP_Delete and e.is_unmodified())
   { do_not_show(original_contents);
 
-//    BAND b = current_band;
-//    unsigned int tmp = static_cast<unsigned int>(b);
-
-//    processed = ( win_bandmap <= (bandmaps[at_uint(current_band)]), true );
     processed = ( win_bandmap <= (bandmaps[to_uint(current_band)]), true );
   }
 
@@ -4585,10 +4559,6 @@ FINISHED_PROCESSING_COMMAND:
   if (!processed and e.symbol() == XK_KP_Delete and e.is_alt())
   { do_not_show(original_contents, current_band);
 
-//    BAND b = current_band;
-//    unsigned int tmp = static_cast<unsigned int>(b);
-
-//    processed = ( win_bandmap <= (bandmaps[at_uint(current_band)]), true );
     processed = ( win_bandmap <= (bandmaps[to_uint(current_band)]), true );
   }
 
@@ -4710,12 +4680,14 @@ FINISHED_PROCESSING_COMMAND:
     { const BAND band_b { to_BAND(f_b) };
 
 // assume it's a call -- look for the same call in the VFO B bandmap
-      bandmap_entry be { bandmaps[static_cast<unsigned int>(band_b)][original_contents] };
+//      bandmap_entry be { bandmaps[static_cast<unsigned int>(band_b)][original_contents] };
+      bandmap_entry be { bandmaps[to_uint(band_b)][original_contents] };
 
       if (!(be.callsign().empty()))
         rig_ptr -> rig_frequency_b(be.freq());
       else                                          // didn't find an exact match; try a substring search
-      { be = bandmaps[static_cast<unsigned int>(band_b)].substr(original_contents);
+      { //be = bandmaps[static_cast<unsigned int>(band_b)].substr(original_contents);
+        be = bandmaps[to_uint(band_b)].substr(original_contents);
 
         if (!(be.callsign().empty()))
         { rig_ptr -> rig_frequency_b(be.freq());
@@ -4837,18 +4809,10 @@ FINISHED_PROCESSING_COMMAND:
     quick_qsy_map[current_band] = pair { f, m };
 
     win_quick_qsy < WINDOW_CLEAR < CURSOR_START_OF_LINE
-//                  <= pad_left(f.display_string(), 7) + SPACE + MODE_NAME[m];
                   <= pad_left(f.display_string(), 7) + SPACE + to_string(m);
 
 //    update_based_on_frequency_change(old_frequency, old_mode);
 
-//    const BAND b = current_band;
-//    const unsigned int tmp = static_cast<unsigned int>(b);
-
-//    bandmap& bm { bandmaps[at_uint(current_band)] };
-
-//    win_bandmap <= bm;
-//    win_bandmap <= bandmaps[at_uint(current_band)];
     win_bandmap <= bandmaps[to_uint(current_band)];
 
     processed = true;
@@ -4888,9 +4852,8 @@ FINISHED_PROCESSING_COMMAND:
 
 // CTRL-G -- display QRG of call
   if (!processed and (e.is_control('g')))
-  { const BAND b = current_band;
-
-    const int band_nr { static_cast<int>(b) };
+  { const BAND b       { current_band };
+    const int  band_nr { static_cast<int>(b) };
 
     lock_guard lg(last_posted_qrg_mutex[band_nr]);
 
@@ -4911,10 +4874,6 @@ FINISHED_PROCESSING_COMMAND:
 
       rig_ptr -> rig_frequency(f);
 
-//      const BAND b = current_band;
-//      const unsigned int tmp = static_cast<unsigned int>(b);
-
-//      bandmap& bm { bandmaps[at_uint(current_band)] };
       bandmap& bm { bandmaps[to_uint(current_band)] };
 
       win_bandmap <= bm;
@@ -4982,9 +4941,7 @@ FINISHED_PROCESSING_COMMAND:
     KP- -- toggle 50Hz/200Hz bandwidth if on CW
 */
 void process_EXCHANGE_input(window* wp, const keyboard_event& e)
-{ using enum WINDOW_ATTRIBUTES;
-
-  window& win = *wp;                // syntactic sugar
+{ window& win = *wp;                // syntactic sugar
 
   bool processed { win.common_processing(e) };
 
@@ -5028,10 +4985,7 @@ void process_EXCHANGE_input(window* wp, const keyboard_event& e)
 
 // F1 or F5 -- abort first step in SAP QSO during run
   if (!processed and ( (e.symbol() == XK_F1) or (e.symbol() == XK_F5) ))
-  { //const string_view call_contents { remove_peripheral_spaces <string_view> (win_call.read()) };
-
-//    win_bcall    <  WINDOW_CLEAR <= call_contents;
-    win_bcall    <  WINDOW_CLEAR <= remove_peripheral_spaces <string_view> (win_call.read());
+  { win_bcall    <  WINDOW_CLEAR <= remove_peripheral_spaces <string_view> (win_call.read());
     win_call     <= WINDOW_CLEAR;
     win_exchange <= WINDOW_CLEAR;
 
@@ -5072,8 +5026,7 @@ void process_EXCHANGE_input(window* wp, const keyboard_event& e)
 
 // COMMA -- place contents of call window into this window, preceded by a dot
   if (!processed and e.is_char(COMMA))
-//    processed = (win <= (DOT_STR + remove_peripheral_spaces <string> (win_call.read())), true);
-    processed = (win <= (DOT + remove_peripheral_spaces <string> (win_call.read())), true);
+    processed = ( win <= (DOT + remove_peripheral_spaces <string> (win_call.read())), true );
 
 // FULL STOP
   if (!processed and e.is_char(DOT))
@@ -5256,7 +5209,7 @@ void process_EXCHANGE_input(window* wp, const keyboard_event& e)
 // in SKCC, we aren't using the computer to send CW, so we can determine the sent RST now, long after the fact
             switch (new_rst.length())
             { case 1 :                  // S
-                new_rst = /* 5"s */'5' + new_rst + '9';
+                new_rst = '5' + new_rst + '9';
                 break;
 
               case 2 :                  // RS
@@ -5884,7 +5837,8 @@ void process_LOG_input(window* wp, const keyboard_event& e)
 // pretend that we just entered this station on the bandmap by hand
 // do this just for QSOs that have changed
             if (!contains(original_qsos, qso))
-            { bandmap& bm { bandmaps[static_cast<unsigned int>(qso.band())] };
+            { //bandmap& bm { bandmaps[static_cast<unsigned int>(qso.band())] };
+              bandmap& bm { bandmaps[to_uint(qso.band())] };
 
               bandmap_entry be;                       // defaults to manual entry
 
@@ -6224,8 +6178,7 @@ void populate_win_info(const string_view callsign)
     populate_win_call_history(callsign);
 
   if (send_qtcs)
-  { //const string qtc_str { LEFT_SQUARE_BRACKET + to_string(qtc_db.n_qtcs_sent_to(callsign)) + RIGHT_SQUARE_BRACKET };
-    const string qtc_str { delimit(to_string(qtc_db.n_qtcs_sent_to(callsign)), SQUARE_BRACKETS) };
+  { const string qtc_str { delimit(to_string(qtc_db.n_qtcs_sent_to(callsign)), SQUARE_BRACKETS) };
 
     win_info < WINDOW_CLEAR < qtc_str <= centre(callsign, win_info.height() - 1);    // write the (partial) callsign
     win_individual_qtc_count < WINDOW_CLEAR <= pad_left(qtc_str, 4);                 // right justify
@@ -6264,8 +6217,9 @@ void populate_win_info(const string_view callsign)
     win_info < cursor(0, win_info.height() - 2) < location_db.canonical_prefix(callsign) < ": "s
                                                 < pad_left(bearing(callsign), 5)         < SPACE
                                                 < sunrise_time                           < SLASH      < sunset_time
-                                                < (daylight ? "(D)"s : "(N)"s);
-//    const string name_plus_continent_str { name_str + " ["s + location_db.continent(callsign) + RIGHT_SQUARE_BRACKET };
+//                                                < (daylight ? "(D)"s : "(N)"s);
+                                                < delimit( (daylight ? 'D' : 'N'), PARENTHESES);
+
     const string name_plus_continent_str { name_str + SPACE + delimit(location_db.continent(callsign), SQUARE_BRACKETS) };
     const size_t len                     { name_plus_continent_str.size() };
 
@@ -6293,7 +6247,6 @@ void populate_win_info(const string_view callsign)
       { if (all_country_mults.contains(canonical_prefix) )                                          // all_country_mults is from rules, and has all the valid mults for the contest
         { const MULT_SET known_country_mults { statistics.known_country_mults() };
 
-//          line = pad_right("Country ["s + canonical_prefix + RIGHT_SQUARE_BRACKET, FIRST_FIELD_WIDTH);
           line = pad_right("Country "s + delimit(canonical_prefix, SQUARE_BRACKETS), FIRST_FIELD_WIDTH);
 
           for (const BAND b : permitted_bands)
@@ -6385,7 +6338,6 @@ void populate_win_info(const string_view callsign)
     * maps to last_exchange
     % maps to octothorpe string with cut numbers
 */
-#if 1
 string expand_cw_message(const string_view msg)
 { const bool contains_octothorpe { msg.contains(OCTOTHORPE) };
   const bool contains_per_cent   { msg.contains(PER_CENT) };
@@ -6400,18 +6352,21 @@ string expand_cw_message(const string_view msg)
       serno_str = pad_left(serno_str, (octothorpe < 1000 ? 3 : 4), 'T');  // always send at least three characters in a serno, because predictability in exchanges is important
 
     if (serno_spaces)                                               // number of short spaces to add when sending serno
-    { const string spaces { create_string(CARET, serno_spaces) };   // string of spaces to insert between each character
-      const string tmp    { serno_str };
+    { //const string spaces { create_string(CARET, serno_spaces) };   // string of spaces to insert between each character
+//      const string tmp    { serno_str };
 
-      serno_str.clear();
+// try using join() or SRV::join_with here?
+//      serno_str.clear();
 
-      for_each(tmp.cbegin(), prev(tmp.cend()), [spaces, &serno_str] (const char c) { serno_str += (c + spaces); } );  // add spaces after all except last character
+//      for_each(tmp.cbegin(), prev(tmp.cend()), [spaces, &serno_str] (const char c) { serno_str += (c + spaces); } );  // add spaces after all except last character
 
-      serno_str += last_char(tmp);
+//      serno_str += last_char(tmp);
+//      serno_str = join(serno_str, spaces);
+      serno_str = join(serno_str, create_string(CARET, serno_spaces));
     }
 
     if ( (long_t > 0) and (octothorpe < 100) )
-    { const int  n_to_find    { (octothorpe < 10 ? 2 : 1) };
+    { const int n_to_find { (octothorpe < 10 ? 2 : 1) };
 
       bool found_all { false };
       int  n_found   { 0 };
@@ -6440,8 +6395,6 @@ string expand_cw_message(const string_view msg)
     serno_replaced = replace(serno_replaced, PER_CENT, percent_str);
   }
 
-//  const string at_replaced { replace( (octothorpe_replaced.empty() ? msg : octothorpe_replaced), "@"s, at_call) };
-//  const string at_replaced { replace( (percent_replaced.empty() ? msg : percent_replaced), "@"s, at_call) };    // this doesn't look quite right
   const string at_replaced { replace( (serno_replaced.empty() ? msg : serno_replaced), COMAT, at_call) };
 
   SAFELOCK(last_exchange);
@@ -6450,7 +6403,6 @@ string expand_cw_message(const string_view msg)
 
   return asterisk_replaced;
 }
-#endif
 
 /// Thread function to simulate keystrokes
 void keyboard_test(void)
@@ -8525,9 +8477,7 @@ bool change_cw_speed(const keyboard_event& e)
     \return         true
 */
 bool send_to_scratchpad(const string_view str)
-{ using enum WINDOW_ATTRIBUTES;
-
-  const string scratchpad_str { substring <string> (hhmmss(), 0, 5) + SPACE + (rig_ptr -> rig_frequency().display_string()) + SPACE + str };
+{ const string scratchpad_str { substring <string> (hhmmss(), 0, 5) + SPACE + (rig_ptr -> rig_frequency().display_string()) + SPACE + str };
 
   win_scratchpad < WINDOW_SCROLL_UP < WINDOW_BOTTOM_LEFT <= scratchpad_str;
 
@@ -9260,7 +9210,6 @@ void do_not_show(const string_view callsign, const BAND b)
   if (b == ALL_BANDS)
     FOR_ALL(bandmaps, [&dns] (bandmap& bm) { dns(bm); });
   else                          // single band
-//    dns(bandmaps[static_cast<unsigned int>(b)]);
     dns(bandmaps[to_uint(b)]);
 
   calls_to_do_not_show_file(calls_from_do_not_show_file(b) + callsign, b);

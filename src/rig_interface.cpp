@@ -1,4 +1,4 @@
-// $Id: rig_interface.cpp 299 2026-07-26 20:18:51Z  $
+// $Id: rig_interface.cpp 302 2026-11-15 16:44:41Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -1998,7 +1998,7 @@ string elecraft_k3_interface::raw_command(const string_view cmd, const RESPONSE 
                     ost << "status communication with rig failed" << endl;
                 }
                 else
-                  ost << "last-attempt timeout (" << (TIMEOUT_MICROSECONDS * MAX_ATTEMPTS) << " microseconds) in select() in raw_command: " << cmd << endl;
+                  ost << "last-attempt timeout (" << css(TIMEOUT_MICROSECONDS * MAX_ATTEMPTS) << " microseconds) in select() in raw_command: " << cmd << endl;
               }
             }
             else
@@ -2143,7 +2143,7 @@ void elecraft_k3_interface::xit(const int hz) const
 /// is sub-receiver on?
 bool elecraft_k3_interface::sub_receiver(void) const
 { if (const string response { raw_command("SB;"sv, RESPONSE::EXPECTED) }; response.length() < 3)
-  { _error_alert("SUBRX Short response"sv);
+  { _error_alert("SUBRX Short response; length = "sv + response.length() + ": " + response);
     return false;
   }
   else
@@ -2341,8 +2341,8 @@ void elecraft_k3_interface::centre_frequency(const unsigned int fc) const
 */
 bool elecraft_k3_interface::rx_ant(void) const
 { if (_rig_connected)
-  { constexpr std::chrono::duration RETRY_TIME  { 100ms };       // period between retries for the brain-dead K3
-    constexpr int                   MAX_RETRIES { 2 };
+  { constexpr duration RETRY_TIME  { 100ms };       // period between retries for the brain-dead K3
+    constexpr int      MAX_RETRIES { 2 };
 
     int counter { 0 };
 
