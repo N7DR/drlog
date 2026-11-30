@@ -1,4 +1,4 @@
-// $Id: rig_interface.cpp 302 2026-11-15 16:44:41Z  $
+// $Id: rig_interface.cpp 303 2026-11-24 20:23:08Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -19,6 +19,7 @@
 #include "drlog_context.h"
 #include "rig_interface.h"
 #include "string_functions.h"
+#include "time_log.h"
 
 #include <chrono>
 #include <iostream>
@@ -942,6 +943,8 @@ void rig_interface::unlock(void) const
 
 /*! \brief      Turn sub-receiver on/off
     \param  b   turn sub-receiver on if TRUE, otherwise turn off
+
+    Error if the rig has a sub-rx and the virtual function has not been replaced
 */
 void rig_interface::sub_receiver(const bool torf) const
 { if (SUB_RX())
@@ -952,7 +955,7 @@ void rig_interface::sub_receiver(const bool torf) const
   }
 }
 
-/// is sub-receiver on?
+/// is sub-receiver on? Error if this virtual function has not been replaced
 bool rig_interface::sub_receiver(void) const
 { if (SUB_RX())
     _error_alert("Unsupported function: sub-receiver status");
@@ -990,8 +993,14 @@ int rig_interface::keyer_speed(void) const
 
 /// pause until the rig is no longer transmitting
 void rig_interface::wait_until_not_busy(void) const
-{ while (is_transmitting())
+{ //ost << "waiting until not busy" << endl;
+
+  while (is_transmitting())
+  { //ost << "transmitting; sleeping for 100ms" << endl;
     sleep_for(100ms);
+  }
+
+  //ost << "no long busy" << endl;
 }
 
 /// is the VFO locked?
@@ -1179,7 +1188,7 @@ void rig_interface::get_rig_memory(const int rig_memory_nr) const
 /// Poll the rig for the important status information; only one thread should ever call this function
 polled_status rig_interface::poll(void)
 {
-// NB I may be mistaken about some of these; the documentation for HAMLIB is, shall we say, sparse
+// NB I may be mistaken about some of these; the documentation for HAMLIB is, shall we say, sparse.
 // I welcome corrections, particularly about capabilities that really are supported by HAMLIB
 // (and if a capability *is* incorrectly noted below as unsupported by HAMLIB, PLEASE EXPLAIN HOW TO READ
 // THE RELEVANT VALUE FROM THE RIG -- or provide code to do so)
@@ -1194,7 +1203,7 @@ polled_status rig_interface::poll(void)
   if (AUTO_NOTCH())
     _status.notch(notch_enabled());
 
-  static const map<rmode_t, string> hamlib_mode_to_str { { RIG_MODE_CW, "CW "s },
+  static const map<rmode_t, string> hamlib_mode_to_str { { RIG_MODE_CW,  "CW "s },
                                                          { RIG_MODE_LSB, "LSB "s },
                                                          { RIG_MODE_USB, "USB "s }
                                                        };
@@ -1798,11 +1807,11 @@ frequency elecraft_k3_interface::_rig_frequency(const VFO v) const
     \param  context     context for the contest
 */
 void elecraft_k3_interface::prepare(const drlog_context& context)
-{ ost << "preparing K3 interface for use" << endl;
+{ using enum RIG_CAPABILITY;
+
+  ost << "preparing K3 interface for use" << endl;
 
   rig_interface::prepare(context);
-
-  using enum RIG_CAPABILITY;
 
 // the K3 has these capabilities
   _rcaps = rig_capabilities(std::set<RIG_CAPABILITY> { VFO_A,      VFO_B,    RIT,         XIT,  EQUAL_RIT_XIT_QRG,
@@ -1855,7 +1864,6 @@ void elecraft_k3_interface::rig_mode(const MODE m)
     }
 
     if (counter > MAX_ATTEMPTS)
-//      _error_alert("Error setting mode: commanded mode = "s + MODE_NAME[m] + "; but rig is in mode: " + MODE_NAME[last_tested_mode]);
       _error_alert("Error setting mode: commanded mode = "s + ::to_string(m) + "; but rig is in mode: " + ::to_string(last_tested_mode));
   }
 }
@@ -1874,7 +1882,7 @@ void elecraft_k3_interface::bandscope_span(const unsigned int khz_span) const
     \return                 the response from the rig, or the empty string
 */
 string elecraft_k3_interface::raw_command(const string_view cmd, const RESPONSE expectation) const
-{ constexpr chrono::duration RETRY_TIME { 10ms };  // wait time if a retry is necessary
+{ constexpr duration RETRY_TIME { 10ms };  // wait time if a retry is necessary
 
   const bool response_expected { expectation == RESPONSE::EXPECTED };
 
@@ -1882,7 +1890,7 @@ string elecraft_k3_interface::raw_command(const string_view cmd, const RESPONSE 
 
   const int fd { _file_descriptor() };
 
-  constexpr int INBUF_SIZE { 1000 };        // size of input buffer
+  constexpr int INBUF_SIZE { 1'000 };        // size of input buffer
 
   static array<char, INBUF_SIZE> c_in;
 
@@ -1906,7 +1914,7 @@ string elecraft_k3_interface::raw_command(const string_view cmd, const RESPONSE 
 // sanity check ... on K3 all commands end in a ";"
   if (last_char(cmd) != SEMICOLON)
   {  _error_alert("Invalid rig command: "s + cmd);
-    return string();
+    return string { };
   }
 
   bool completed { false };
@@ -2174,8 +2182,10 @@ bool elecraft_k3_interface::is_locked(void) const
     \return     the current audio bandwidth, in hertz
 */
 int elecraft_k3_interface::bandwidth(void) const
-{ if ( const string response { raw_command("BW;"sv, RESPONSE::EXPECTED) }; contains_at(response, SEMICOLON, 6) and contains_at(response, "BW"sv, 0) )
-    return from_string<int>(substring <std::string> (response, 2, 4)) * 10;
+{ wait_until_not_busy();
+
+  if ( const string response { raw_command("BW;"sv, RESPONSE::EXPECTED) }; contains_at(response, SEMICOLON, 6) and contains_at(response, "BW"sv, 0) )
+    return from_string<int>(substring <string> (response, 2, 4)) * 10;
   else
   { _error_alert("Invalid response getting bandwidth: "s + response);
     return 0;
@@ -2190,30 +2200,43 @@ int elecraft_k3_interface::bandwidth(void) const
     or at least a paper.)
 */
 bool elecraft_k3_interface::is_transmitting(void) const
-{ constexpr int MAX_UNREACHABLE { 5 };              // maximum number of attempts before assuming rig is powered down; currently unused
+{ //ost << "inside is_transmitting()" << endl;
+
+  constexpr int MAX_UNREACHABLE { 5 };              // maximum number of attempts before assuming rig is powered down; currently unused
+
+  const duration RETRY_TIME { 100ms };
 
   static int n_unreachable { 0 };
 
+//  auto get_response = [] (void) { return raw_command("TQ;"sv, RESPONSE::EXPECTED); };
+
   if (_rig_connected)
-  { if (const string response { raw_command("TQ;"sv, RESPONSE::EXPECTED) }; (contains_at(response, SEMICOLON, 3) and contains_at(response, "TQ"sv, 0)))
-    { n_unreachable = 0;
-      return  (response[2] == '1');
-    }
-    else
-    { n_unreachable++;
+  { //if (const string response { raw_command("TQ;"sv, RESPONSE::EXPECTED) }; (contains_at(response, SEMICOLON, 3) and contains_at(response, "TQ"sv, 0)))
 
-      if (n_unreachable <= MAX_UNREACHABLE)
-        _error_alert("Invalid response getting transmit status: "s + response);
-      else
-      { if (n_unreachable == (MAX_UNREACHABLE + 1))
-          _error_alert("Assuming that rig is no longer physically connected and powered up");
+    while (n_unreachable < MAX_UNREACHABLE)
+    { const string response { raw_command("TQ;"sv, RESPONSE::EXPECTED) };
+
+      if ( contains_at(response, SEMICOLON, 3) and contains_at(response, "TQ"sv, 0) )
+      { //ost << "valid response to TQ; request: " << response << endl;
+        n_unreachable = 0;
+        return  (response[2] == '1');
       }
+      else
+      { //ost << "invalid response #" << n_unreachable + 1 << " to TQ; request: " << response << endl;
+        n_unreachable++;
 
+        sleep_for(RETRY_TIME);
+      }
+    }
+
+    if (n_unreachable >= MAX_UNREACHABLE)
+    { ost << "MAX_UNREACHABLE exceeded" << endl;
+      _error_alert("Assuming that rig is no longer physically connected and powered up");
       return true;                // be paranoid
     }
   }
-  else              // no rig connected
-    return false;
+
+  return false;             // no rig connected
 }
 
 /*! \brief      Is the rig in TEST mode?
@@ -2253,13 +2276,18 @@ void elecraft_k3_interface::test(const bool b) const
     \param  hz  desired bandwidth, in Hz
 */
 void elecraft_k3_interface::bandwidth_a(const unsigned int hz) const
-{ constexpr std::chrono::duration RETRY_TIME { 100ms };       // period between retries for the brain-dead K3
-  constexpr int                   PRECISION  { 50 };          // hertz
+{ constexpr duration RETRY_TIME { 100ms };       // period between retries for the brain-dead K3
+  constexpr int      PRECISION  { 50 };          // hertz
 
   if (_rig_connected)
   { SAFELOCK(_rig);
 
+//    time_log<milliseconds> tl;
+
     wait_until_not_busy();
+
+//    tl.end_now();
+//    ost << "time until not busy = " << tl.time_span<int>() << " milliseconds" << endl;
 
     const string k3_bw_units { pad_leftz(((hz + 5) / 10), 4) };
     const string bw_command  { "BW"s + k3_bw_units + SEMICOLON };
@@ -2336,8 +2364,6 @@ void elecraft_k3_interface::centre_frequency(const unsigned int fc) const
 
 /*! \brief      Is an RX antenna in use?
     \return     whether an RX antenna is in use
-
-    Works only with K3
 */
 bool elecraft_k3_interface::rx_ant(void) const
 { if (_rig_connected)
@@ -2366,8 +2392,6 @@ bool elecraft_k3_interface::rx_ant(void) const
 
 /*! \brief          Control use of the RX antenna
     \param  torf    whether to use the RX antenna
-
-    Works only with K3
 */
 void elecraft_k3_interface::rx_ant(const bool torf) const
 { if (_rig_connected)
@@ -2380,8 +2404,6 @@ void elecraft_k3_interface::rx_ant(const bool torf) const
 /*! \brief              Is notch enabled?
     \param  ds_result   previously-obtained result of a DS command, or empty string
     \return             whether notch is currently enabled
-
-    Works only with K3
 */
 bool elecraft_k3_interface::notch_enabled(const string_view ds_result) const
 { constexpr char K3_NOTCH_BIT { 0b00000010 };
@@ -2407,8 +2429,6 @@ bool elecraft_k3_interface::notch_enabled(const string_view ds_result) const
 }
 
 /*! \brief  Toggle the notch status
-
-    Works only with K3
 */
 void elecraft_k3_interface::toggle_notch_status(void) const
 { if (AUTO_NOTCH())
@@ -2419,8 +2439,6 @@ void elecraft_k3_interface::toggle_notch_status(void) const
 
 /*! \brief      Set the K3 command mode (either NORMAL or EXTENDED)
     \param  cm  command mode
-
-    Works only with K3
 */
 void elecraft_k3_interface::k3_command_mode(const K3_COMMAND_MODE cm)
 { switch (cm)
@@ -2568,7 +2586,7 @@ polled_status elecraft_k3_interface::poll(void)
 rig_capabilities::rig_capabilities(const std::string_view fn)
 {
 /*  I don't believe that there's any way to replace the following macro with reflection in C++ 26.
-    I'd be happy to be proved wrong.
+    I'd be delighted to be proved wrong.
 */
 #define READ_CAPABILITY(y) \
   if (sv == #y) \
@@ -2584,27 +2602,29 @@ rig_capabilities::rig_capabilities(const std::string_view fn)
       const string_view sv { remove_peripheral_spaces <string_view> (remove_trailing_comment <string_view> (uc)) };
 
       if (!sv.empty())
-      { READ_CAPABILITY(VFO_A);
-        READ_CAPABILITY(VFO_B);
-        READ_CAPABILITY(RIT);
-        READ_CAPABILITY(XIT);
+      { READ_CAPABILITY(AUDIO_BW);
+        READ_CAPABILITY(AUDIO_CENTRE);
+        READ_CAPABILITY(AUTO_NOTCH);
+        READ_CAPABILITY(BANDSCOPE);
         READ_CAPABILITY(EQUAL_RIT_XIT_QRG);
-        READ_CAPABILITY(SPLIT);
-        READ_CAPABILITY(REVERSE_SPLIT);
         READ_CAPABILITY(LOCK_A);
         READ_CAPABILITY(LOCK_B);
+        READ_CAPABILITY(REVERSE_SPLIT);
+        READ_CAPABILITY(RIT);
+        READ_CAPABILITY(RX_ANT);
+        READ_CAPABILITY(SPLIT);
         READ_CAPABILITY(SUB_RX);
         READ_CAPABILITY(TEST);
-        READ_CAPABILITY(RX_ANT);
-        READ_CAPABILITY(AUTO_NOTCH);
-        READ_CAPABILITY(AUDIO_BW);
-        READ_CAPABILITY(AUDIO_CENTRE);
-        READ_CAPABILITY(BANDSCOPE);
+        READ_CAPABILITY(VFO_A);
+        READ_CAPABILITY(VFO_B);
+        READ_CAPABILITY(XIT);
 
-end_test:
+//end_test:
       }
     }
   }
+
+end_test:
 
 #undef READ_CAPABILITY
 }
@@ -2704,22 +2724,22 @@ void rig_capabilities::set(const RIG_CAPABILITY rc)
       break;
 
   switch (rc)
-  { SET_CAPABILITY(VFO_A);
-    SET_CAPABILITY(VFO_B);
-    SET_CAPABILITY(RIT);
-    SET_CAPABILITY(XIT);
-    SET_CAPABILITY(EQUAL_RIT_XIT_QRG);
-    SET_CAPABILITY(SPLIT);
-    SET_CAPABILITY(REVERSE_SPLIT);
-    SET_CAPABILITY(LOCK_A);
-    SET_CAPABILITY(LOCK_B);
-    SET_CAPABILITY(SUB_RX);
-    SET_CAPABILITY(TEST);
-    SET_CAPABILITY(RX_ANT);
-    SET_CAPABILITY(AUTO_NOTCH);
+  { SET_CAPABILITY(AUTO_NOTCH);
     SET_CAPABILITY(AUDIO_BW);
     SET_CAPABILITY(AUDIO_CENTRE);
     SET_CAPABILITY(BANDSCOPE);
+    SET_CAPABILITY(EQUAL_RIT_XIT_QRG);
+    SET_CAPABILITY(LOCK_A);
+    SET_CAPABILITY(LOCK_B);
+    SET_CAPABILITY(REVERSE_SPLIT);
+    SET_CAPABILITY(RIT);
+    SET_CAPABILITY(RX_ANT);
+    SET_CAPABILITY(SPLIT);
+    SET_CAPABILITY(SUB_RX);
+    SET_CAPABILITY(TEST);
+    SET_CAPABILITY(VFO_A);
+    SET_CAPABILITY(VFO_B);
+    SET_CAPABILITY(XIT);
 
     default :
       break;
@@ -2742,22 +2762,22 @@ void rig_capabilities::clear(const RIG_CAPABILITY rc)
       break;
 
   switch (rc)
-  { CLEAR_CAPABILITY(VFO_A);
-    CLEAR_CAPABILITY(VFO_B);
-    CLEAR_CAPABILITY(RIT);
-    CLEAR_CAPABILITY(XIT);
-    CLEAR_CAPABILITY(EQUAL_RIT_XIT_QRG);
-    CLEAR_CAPABILITY(SPLIT);
-    CLEAR_CAPABILITY(REVERSE_SPLIT);
-    CLEAR_CAPABILITY(LOCK_A);
-    CLEAR_CAPABILITY(LOCK_B);
-    CLEAR_CAPABILITY(SUB_RX);
-    CLEAR_CAPABILITY(TEST);
-    CLEAR_CAPABILITY(RX_ANT);
-    CLEAR_CAPABILITY(AUTO_NOTCH);
+  { CLEAR_CAPABILITY(AUTO_NOTCH);
     CLEAR_CAPABILITY(AUDIO_BW);
     CLEAR_CAPABILITY(AUDIO_CENTRE);
     CLEAR_CAPABILITY(BANDSCOPE);
+    CLEAR_CAPABILITY(EQUAL_RIT_XIT_QRG);
+    CLEAR_CAPABILITY(LOCK_A);
+    CLEAR_CAPABILITY(LOCK_B);
+    CLEAR_CAPABILITY(REVERSE_SPLIT);
+    CLEAR_CAPABILITY(RIT);
+    CLEAR_CAPABILITY(RX_ANT);
+    CLEAR_CAPABILITY(SPLIT);
+    CLEAR_CAPABILITY(SUB_RX);
+    CLEAR_CAPABILITY(TEST);
+    CLEAR_CAPABILITY(VFO_A);
+    CLEAR_CAPABILITY(VFO_B);
+    CLEAR_CAPABILITY(XIT);
 
     default :
       break;
@@ -2776,22 +2796,22 @@ string rig_capabilities::to_string(void) const
 */
 #define WRITE_OUT(y) rv += ""s #y " IS "s + (y() ? ""s : "NOT "s) + "set"s + EOL;
 
-  WRITE_OUT(VFO_A);
-  WRITE_OUT(VFO_B);
-  WRITE_OUT(RIT);
-  WRITE_OUT(XIT);
-  WRITE_OUT(EQUAL_RIT_XIT_QRG);
-  WRITE_OUT(SPLIT);
-  WRITE_OUT(REVERSE_SPLIT);
-  WRITE_OUT(LOCK_A);
-  WRITE_OUT(LOCK_B);
-  WRITE_OUT(SUB_RX);
-  WRITE_OUT(TEST);
-  WRITE_OUT(RX_ANT);
   WRITE_OUT(AUTO_NOTCH);
   WRITE_OUT(AUDIO_BW);
   WRITE_OUT(AUDIO_CENTRE);
   WRITE_OUT(BANDSCOPE);
+  WRITE_OUT(EQUAL_RIT_XIT_QRG);
+  WRITE_OUT(LOCK_A);
+  WRITE_OUT(LOCK_B);
+  WRITE_OUT(REVERSE_SPLIT);
+  WRITE_OUT(RIT);
+  WRITE_OUT(RX_ANT);
+  WRITE_OUT(SPLIT);
+  WRITE_OUT(SUB_RX);
+  WRITE_OUT(TEST);
+  WRITE_OUT(VFO_A);
+  WRITE_OUT(VFO_B);
+  WRITE_OUT(XIT);
 
 #undef WRITE_OUT
 

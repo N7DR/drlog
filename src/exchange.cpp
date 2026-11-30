@@ -1,4 +1,4 @@
-// $Id: exchange.cpp 299 2026-07-26 20:18:51Z  $
+// $Id: exchange.cpp 304 2026-11-30 13:02:39Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -1220,7 +1220,8 @@ sweepstakes_exchange::sweepstakes_exchange(const contest_rules& rules, const str
   static const EFT prec_eft    { rules.exchange_field_eft("PREC"sv) };
   static const EFT section_eft { rules.exchange_field_eft("SECTION"sv) };
 
-  const vector<string> r_vec { remove_peripheral_spaces <std::string> (split_string <std::string> (received_exchange, SPACE_STR)) };
+//  const vector<string> r_vec { remove_peripheral_spaces <std::string> (split_string <std::string> (received_exchange, SPACE_STR)) };
+  const vector<string> r_vec { remove_peripheral_spaces <vector<string>> (split_string <string> (received_exchange, SPACE)) };
 
 //  const static regex check_regex("^[[:digit:]][[:digit:]]$");
 //  const static regex serno_regex("^([[:digit:]])+$");

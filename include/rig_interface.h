@@ -1,4 +1,4 @@
-// $Id: rig_interface.h 298 2026-07-12 20:04:25Z  $
+// $Id: rig_interface.h 303 2026-11-24 20:23:08Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -542,7 +542,7 @@ public:
     \param  khz_span  bandscope span, in kHz
 */
   inline virtual void bandscope_span([[maybe_unused]] const unsigned int khz_span) const
-    { if (BANDSCOPE())                                                // do nothing if we don't have a bandscope
+    { if (BANDSCOPE())                                                // do nothing if we don't have a bandscope; error if we do have one but no corresponding function
         _error_alert("Unimplemented function: rig_interface::bandscope_span(const unsigned int)"sv);
     }
 
@@ -550,7 +550,7 @@ public:
     \param  fn  name of the image file
 */
   inline virtual void bandscope_screenshot([[maybe_unused]] const std::string fn)
-    { if (BANDSCOPE())                                                // do nothing if we don't have a bandscope
+    { if (BANDSCOPE())                                                // do nothing if we don't have a bandscope; error if we do have one but no corresponding function
         _error_alert("Unimplemented function: rig_interface::bandscope_screenshot(const string)"sv);
     }
 
@@ -684,6 +684,8 @@ public:
 
 /*! \brief      Turn sub-receiver on/off
     \param  b   turn sub-receiver on if TRUE, otherwise turn off
+
+    Error if the rig has a sub-rx and the virtual function has not been replaced
 */
   virtual void sub_receiver(const bool torf) const;
 

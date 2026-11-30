@@ -26,6 +26,7 @@
 #include <deque>
 #include <fstream>
 #include <iostream>
+#include <meta>
 #include <ranges>
 #include <regex>
 #include <sstream>
@@ -41,7 +42,7 @@ using namespace std::literals::string_view_literals;
 constexpr std::string LF_STR  { "\n"s };           ///< LF as string
 constexpr std::string CR_STR  { "\r"s };           ///< CR as string
 constexpr std::string CRLF    { "\r\n"s };         ///< CR followed by LF
-constexpr std::string EOL_STR { "\n"s };            ///< end-of-line marker as string
+constexpr std::string EOL_STR { "\n"s };           ///< end-of-line marker as string
 
 constexpr std::string DEGREE_STR { "°"s };        ///< degree sign
 constexpr std::string DOT_STR    { "."s };        ///< full stop as string
@@ -52,6 +53,9 @@ constexpr std::string_view CALLSIGN_CHARS                { "0123456789ABCDEFGHIJ
 constexpr std::string_view DIGITS                        { "0123456789"sv };                               ///< convenient place to hold all digits
 constexpr std::string_view DIGITS_AND_UPPER_CASE_LETTERS { "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"sv };     ///< convenient place to hold all digits and upper case letters
 constexpr std::string_view UPPER_CASE_LETTERS            { "ABCDEFGHIJKLMNOPQRSTUVWXYZ"sv };               ///< convenient place to hold all upper case letters
+
+constexpr std::string_view COLON_SPACE { ": "sv };
+constexpr std::string_view COMMA_SPACE { ", "sv };
 
 constexpr char AMPERSAND            { '&' };
 constexpr char APOSTROPHE           { '\'' };
@@ -258,7 +262,7 @@ inline std::string to_string(const char c)
 
 // catchall
 template <class T>
-  requires (!is_string<T> and !std::is_integral_v<T>)
+  requires (!is_string<T> and !std::is_integral_v<T> /* and !std::is_enum_v<T> */)   // bizarrely, enum has to be tested separately from is_integral
 std::string to_string(const T val)
 { std::ostringstream stream;
                 
@@ -274,6 +278,28 @@ template <class T>
   requires is_string<T>
 inline std::string to_string(T&& val)
   { return std::forward<T>(val); } 
+
+/*! \brief          Convert name of enum value to a string
+    \param  value   target value
+    \param  str     leading string to remove from the name of the value
+    \return         the name of the enum (with <i>str</i> removed), as a string
+
+    Returns "<unknown>"s if the enum is unknown
+*/
+#if 0
+template <typename E>
+  requires (std::is_enum<E>)
+constexpr std::string to_string(const E value)
+{ std::string label { "<unknown>" };
+
+  template for (constexpr auto& e : std::define_static_array(std::meta::enumerators_of(^^E)))
+  { if (value == [:e:])
+      label = std::meta::identifier_of(e);
+  }
+
+  return label;
+}
+#endif
 
 /*! \brief      Append a string_view to a string
     \param  s   original string
@@ -598,6 +624,16 @@ auto remove_from_start(const std::string_view s, const std::string_view ss) -> S
   return STYPE { s };
 }
 
+/*! \brief      Remove specific string from the start of a string if it is present, for all strings in a container
+    \param  t   original container of strings
+    \param  ss  substring to remove
+    \return     <i>s</i> with <i>ss</i> removed if it is present at the start of the string
+*/
+template <typename RTYPE, typename T>   // T is a range
+  requires (IRANGE<T> and is_ssv<typename T::value_type>)
+inline auto remove_from_start(const T& t, const std::string_view ss) -> RTYPE
+  { return RTYPE { std::from_range, t | SV::transform([ss] (const auto& s) { return remove_from_start <typename T::value_type> (s, ss); } ) }; }
+
 /*! \brief      Remove characters from the end of a string
     \param  s   original string
     \param  n   number of chars to remove
@@ -610,7 +646,7 @@ template <typename STYPE>
 inline auto remove_n_chars_from_end(const std::string_view s, const unsigned int n) -> STYPE
   { return ( (n >= s.length()) ? STYPE { EMPTY_STR } : STYPE { s.substr(0, s.length() - n) } ); }
 
-/*! \brief      Remove characters if present at the end of a string
+/*! \brief      Remove specific string from the end of a string if it is present
     \param  s   original string
     \param  e   string to remove
     \return     <i>s</i> with the <i>e</i> removed, if it was present
@@ -620,6 +656,16 @@ inline auto remove_n_chars_from_end(const std::string_view s, const unsigned int
 template <typename STYPE>
 inline auto remove_from_end(const std::string_view s, const std::string_view e) -> STYPE
   { return ( s.ends_with(e) ? remove_n_chars_from_end <STYPE> (s, e.length()) : STYPE { s } ); }
+
+/*! \brief      Remove specific string from the end of a string if it is present, for all strings in a container
+    \param  t   original container of strings
+    \param  ss  substring to remove from end
+    \return     <i>s</i> with <i>ss</i> removed if it is present at the end of the string
+*/
+template <typename RTYPE, typename T>   // T is a range
+  requires (IRANGE<T> and is_ssv<typename T::value_type>)
+inline auto remove_from_end(const T& t, const std::string_view ss) -> RTYPE
+  { return RTYPE { std::from_range, t | SV::transform([ss] (const auto& s) { return remove_from_end <typename T::value_type> (s, ss); } ) }; }
 
 /*! \brief      Remove character if present at the end of a string
     \param  s   original string
@@ -661,7 +707,7 @@ inline auto remove_leading_spaces(const std::string_view cs) -> STYPE
     \return     <i>cs</i> with any trailing octets with the value <i>c</i> removed
 */
 template <typename STYPE>
-auto remove_trailing(std::string_view cs, const char c) -> STYPE
+auto remove_trailing(const std::string_view cs, const char c) -> STYPE
 { STYPE rv { cs };
 
   while ( rv.length() and (rv[rv.length() - 1] == c) )
@@ -675,42 +721,39 @@ auto remove_trailing(std::string_view cs, const char c) -> STYPE
     \return     <i>cs</i> with any trailing spaces removed
 */
 template <typename STYPE>
-inline auto remove_trailing_spaces(std::string_view cs) -> STYPE
+inline auto remove_trailing_spaces(const std::string_view cs) -> STYPE
   { return remove_trailing <STYPE> (cs, SPACE); }
 
 /*! \brief      Remove trailing instances of a particular character, for all strings in a container
     \param  t   original container of strings
     \param  c   char to remove
-    \return     a vector of strings or string_views based on <i>t</i>with all trailing instances of <i>c</i> removed
+    \return     a container of strings or string_views based on <i>t</i>with all trailing instances of <i>c</i> removed
 */
-template <typename STYPE, typename T>
-  requires is_vector<T> and is_ssv<typename T::value_type>
-auto remove_trailing_chars(const T& t, const char c) -> std::vector<STYPE>
-{ std::vector<STYPE> rv;
-
-  FOR_ALL(t, [c, &rv] (const auto& s) { rv += remove_trailing <STYPE> (s, c); } );
-
-  return rv;
-}
+template <typename RTYPE, typename T>   // T is a range
+  requires (IRANGE<T> and is_ssv<typename T::value_type>)
+inline auto remove_trailing_chars(const T& t, const char c) -> RTYPE
+  { return RTYPE { std::from_range, t | SV::transform([c] (const auto& s) { return remove_trailing <typename T::value_type> (s, c); } ) }; }
 
 /*! \brief      Remove trailing instances of a particular character, for all strings in a container
     \param  t   original container of strings
     \param  c   char to remove
     \return     a vector of strings or string_views based on <i>t</i>with all trailing instances of <i>c</i> removed
+
+    Synonym for remove_trailing_chars
 */
-template <typename STYPE, typename T>
-  requires is_vector<T> and is_ssv<typename T::value_type>
-inline auto remove_trailing(const T& t, const char c) -> std::vector<STYPE>
-  { return remove_trailing_chars <STYPE> (t, c); }
+template <typename RTYPE, typename T>
+  requires (IRANGE<T> and is_ssv<typename T::value_type>)
+inline auto remove_trailing(const T& t, const char c) -> RTYPE
+  { return remove_trailing_chars <RTYPE> (t, c); }
 
 /*! \brief      Remove trailing spaces, for all strings in a container
     \param  t   original container of strings
     \return     a vector of strings or string_views based on <i>t</i>with all trailing spaces removed
 */
-template <typename STYPE, typename T>
-  requires is_vector<T> and is_ssv<typename T::value_type>
-inline auto remove_trailing_spaces(const T& t) -> std::vector<STYPE>
-  { return remove_trailing <STYPE> (t, SPACE); }
+template <typename RTYPE, typename T>
+  requires (IRANGE<T> and is_ssv<typename T::value_type>)
+inline auto remove_trailing_spaces(const T& t) -> RTYPE
+  { return remove_trailing <RTYPE> (t, SPACE); }
 
 /*! \brief      Remove leading and trailing instances of a particular character
     \param  cs  original string
@@ -734,15 +777,10 @@ inline auto remove_peripheral_spaces(const std::string_view cs) -> STYPE
     \param  c   character to remove
     \return     <i>t</i> with leading and trailing instances of <i>c</i> removed from the individual elements
 */
-template <typename STYPE, typename T>
-  requires is_vector<T> and is_ssv<typename T::value_type>
-auto remove_peripheral_chars(const T& t, const char c) -> std::vector<STYPE>
-{ std::vector<STYPE> rv;
-
-  FOR_ALL(t, [c, &rv] (const auto& s) { rv += remove_peripheral_chars <STYPE> (s, c); } );
-
-  return rv;
-}
+template <typename RTYPE, typename T>
+  requires (IRANGE<T> and is_ssv<typename T::value_type>)
+inline auto remove_peripheral_chars(const T& t, const char c) -> RTYPE
+  { return RTYPE { std::from_range, t | std::views::transform([c] (const auto& s) { return remove_peripheral_chars <typename RTYPE::value_type> (s, c); } ) }; }
 
 /*! \brief      Remove leading and trailing spaces from each element in a vector of strings
     \param  t   container of strings
@@ -750,10 +788,10 @@ auto remove_peripheral_chars(const T& t, const char c) -> std::vector<STYPE>
 
     NB There should be specialisation of this for vectors that uses reserve()
 */
-template <typename STYPE, typename T>
-  requires is_vector<T> and is_ssv<typename T::value_type>
-inline auto remove_peripheral_spaces(const T& t) -> std::vector<STYPE>
-  { return remove_peripheral_chars <STYPE> (t, SPACE); }
+template <typename RTYPE, typename T>
+  requires (IRANGE<T> and is_ssv<typename T::value_type>)
+inline auto remove_peripheral_spaces(const T& t) -> RTYPE
+  { return remove_peripheral_chars <RTYPE> (t, SPACE); }
 
 /*! \brief      Remove leading and trailing spaces from each element in a container of strings
     \param  t   container of strings
@@ -761,6 +799,7 @@ inline auto remove_peripheral_spaces(const T& t) -> std::vector<STYPE>
 
     NB There should be specialisation of this for vectors that uses reserve()
 */
+#if 0
 template <typename STYPE, typename T>
   requires (is_string<typename T::value_type>) and (is_string<STYPE>)
 auto remove_peripheral_spaces(T&& t) -> std::vector<STYPE>
@@ -770,6 +809,7 @@ auto remove_peripheral_spaces(T&& t) -> std::vector<STYPE>
 
   return rv;
 }
+#endif
 
 /*! \brief        split a string into words
     \param  str   the string to split
@@ -925,7 +965,8 @@ inline auto clean_split_string(const std::string_view cs,const std::string_view 
 */
 template <typename STYPE>
 inline auto clean_split_string(const std::string_view cs, const char separator = COMMA) -> std::vector<STYPE>
-  { return remove_peripheral_spaces <STYPE> (split_string <STYPE> (cs, separator)); }
+//  { return remove_peripheral_spaces <STYPE> (split_string <STYPE> (cs, separator)); }
+  { return remove_peripheral_spaces <std::vector<STYPE>> (split_string <STYPE> (cs, separator)); }
 
 /*! \brief      Squash repeated occurrences of a character
     \param  cs  original string
@@ -1206,7 +1247,6 @@ inline auto delimited_substrings(const std::string_view cs, const std::pair<char
     \return         all the elements of <i>ct</i>, concatenated, but with <i>sep</i> inserted between elements
 */
 template <typename T, typename U>
-//std::string join(const T& ct, const U sep)
 std::string join(const T& ct, U&& sep)
   requires (is_ssv<T> or (is_string<typename T::value_type>) )
 { std::string rv { };
@@ -1240,24 +1280,6 @@ std::string join(const T& ct, const U sep)
 
   return rv;
 }
-
-#if 0
-template <typename T, typename U>
-//std::string join(const T& ct, const U sep)
-std::string join(const T& ct, U&& sep)
-  requires (is_ssv<T>)
-{ std::string rv { };
-
-  for (auto cit { ct.cbegin() }; cit != ct.cend(); ++cit)
-  { if (cit != ct.cbegin())               // add separator before all elements except the first
-      rv += std::forward<U>(sep);
-
-    rv += (*cit);
-  }
-
-  return rv;
-}
-#endif
 
 /*! \brief          Centre a string
     \param  str     string to be centred
@@ -1629,6 +1651,14 @@ inline std::string delimit(const char c, const char delim_1, const char delim_2)
 inline std::string delimit(const char c, const std::pair<char, char>& delims)
   { return (std::string { delims.first } + c + delims.second); }
 
+/*! \brief              Surround a character with delimiters
+    \param  c           character
+    \param  delim       opening and closing delimiter
+    \return             <i>c</i> preceded by <i>delim</i> and followed by <i>delim</i>
+*/
+inline std::string delimit(const char c, const char delim)
+  { return delimit(c, delim, delim); }
+
 /*! \brief              Perform a case-insensitive search for a substring
     \param  str         string to search
     \param  target      substring for which to search
@@ -1790,10 +1820,6 @@ inline std::string dirname_with_slash(const std::string_view dirname)
 template <typename T>
 inline char dirn_char(const T v)
   { return ((v < 0) ? MINUS : PLUS); }
-
-/// a standard hash function for strings (the DJB function)
-//constexpr long unsigned int STR_HASH(const char* str, int off = 0)
-//  { return !str[off] ? 5381 : (STR_HASH(str, off + 1) * 33) ^ str[off]; }
 
 // -------------------------------------- Errors  -----------------------------------
 

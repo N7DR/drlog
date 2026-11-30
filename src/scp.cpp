@@ -1,4 +1,4 @@
-// $Id: scp.cpp 295 2026-05-17 12:40:09Z  $
+// $Id: scp.cpp 303 2026-11-24 20:23:08Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -30,8 +30,10 @@ extern message_stream ost;
 /// add a call
 void scp_database::operator+=(const string_view call)
 { if (call.length() >= 2)
-    for ( auto start_index : RANGE<unsigned int>(0, call.length() - 1) )
-      (_db[substring <std::string> (call, start_index, 2)]) += call;
+//    for ( auto start_index : RANGE<unsigned int>(0, call.length() - 1) )
+//    for ( auto start_index : SRV::indices(call.length() - 1) )
+    LOOPVAR(start_index, call.length() - 1)
+      (_db[substring <string> (call, start_index, 2)]) += call;
 }
 
 /*! \brief          Remove a call from the database
@@ -42,11 +44,13 @@ bool scp_database::remove_call(const string_view call)
 { bool rv { false };
 
   if (call.length() >= 2)
-  { for ( auto start_index : RANGE<unsigned int>(0, call.length() - 1) )
+  { //for ( auto start_index : RANGE<unsigned int>(0, call.length() - 1) )
+//    for ( auto start_index : SRV::indices(call.length() - 1) )
+    LOOPVAR(start_index, call.length() - 1)
     { SCP_SET& ss { _db[substring <string> (call, start_index, 2)] };
 
 //      rv = (ss.erase(string(call)) == 1);       // key remains, regardless of whether the set of matches is empty; erase does not yet support string_view
-      rv = (ss.erase(call) == 1);       // key remains, regardless of whether the set of matches is empty; erase does not yet support string_view
+      rv = (ss.erase(call) == 1);       // key remains, regardless of whether the set of matches is empty
     }
   }
 
@@ -58,8 +62,10 @@ bool scp_database::remove_call(const string_view call)
 */
 void scp_database::operator-=(const string_view call)
 { if (call.length() >= 2)
-    for ( auto start_index : RANGE<unsigned int>(0, call.length() - 1) )
-      _db[substring <std::string> (call, start_index, 2)].erase(string(call));       // key remains, regardless of whether the set of matches is empty; erase does not yet support string_view
+//    for ( auto start_index : RANGE<unsigned int>(0, call.length() - 1) )
+//    for ( auto start_index : SRV::indices(call.length() - 1) )
+    LOOPVAR(start_index, call.length() - 1)
+      _db[substring <string> (call, start_index, 2)].erase(string { call });       // key remains, regardless of whether the set of matches is empty; erase does not yet support string_view
 }
 
 /*! \brief          Return all the matches for a partial call

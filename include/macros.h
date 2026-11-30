@@ -1,4 +1,4 @@
-// $Id: macros.h 302 2026-11-15 16:44:41Z  $
+// $Id: macros.h 304 2026-11-30 13:02:39Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -45,6 +45,7 @@ using namespace std::chrono_literals;
 // define shorthand namespaces
 namespace SR  = std::ranges;
 namespace SRV = std::ranges::views;
+namespace SV  = std::views;           // the same as SRV, by definition
 
 // define enum classes used in more than one file
 
@@ -228,7 +229,8 @@ inline constexpr bool is_stdarray = false;
 template<class T, std::size_t I>
 inline constexpr bool is_stdarray<std::array<T, I>> = true;
 
-// basic types + string
+// basic types + string + enum
+template <class T> concept is_enum        = std::is_enum_v<T>;
 template <class T> concept is_int         = std::is_same_v<T, int>;
 template <class T> concept is_uint        = std::is_same_v<T, unsigned int>;
 template <class T> concept is_string      = std::is_same_v<base_type<T>, std::string>;     // is_same<> includes const and volatile qualifiers
@@ -270,6 +272,8 @@ template <class T> concept is_container_of_strings = (is_sus<T> or is_ssuss<T> o
 
 template <class T> concept globally_stringable = requires(T a)    // a type is globally stringable if it has a sensible to_string() function
   { { to_string(a) } -> std::same_as<std::string>; };
+
+template <class T> concept IRANGE = std::ranges::input_range<T>;
 
 // chrono durations
 // https://www.reddit.com/r/cpp_questions/comments/mqx6jo/c_constraints_testing_for_stdchronoduration/
@@ -341,37 +345,57 @@ using FLAT_STRING_MAP = std::flat_map<std::string, ValueType, std::less<>>;
 
 // convert enum to unsigned int
 template <typename T>
-  requires (std::is_enum_v<T>)
+  requires (is_enum<T>)
 inline constexpr unsigned int to_uint(const T b)
   { return static_cast<unsigned int>(b); }
 
 // convert atomic enum to unsigned int
 template <typename U>
-  requires (std::is_enum_v<U>)
+  requires (is_enum<U>)
 inline constexpr unsigned int to_uint(const std::atomic<U>& atv)  // must use reference because atomics have no copy constructor
   { return to_uint(atv.load()); }
 
+// convert enum to int
 template <typename T>
-  requires (std::is_enum_v<T>)
+  requires (is_enum<T>)
 inline constexpr int to_int(const T b)
   { return static_cast<int>(b); }
 
+// convert atomic enum to int
 template <typename U>
-  requires (std::is_enum_v<U>)
+  requires (is_enum<U>)
 inline constexpr int to_int(const std::atomic<U>& atv)  // must use reference because atomics have no copy constructor
   { return to_int(atv.load()); }
 
+// write a stringable enum to a stream
 template <typename T>
-//  requires (std::is_enum_v<T>) and (has_to_string<T>)
-  requires (std::is_enum_v<T>) and (globally_stringable<T>)
+  requires (is_enum<T>) and (globally_stringable<T>)
 inline std::ostream& operator<<(std::ostream& ost, const T v)
   { return (ost << to_string(v)); }
 
+// write a non-stringable enum to a stream
 template <typename T>
-//  requires (std::is_enum_v<T>) and (!has_to_string<T>)
-  requires (std::is_enum_v<T>) and (!globally_stringable<T>)
+  requires (is_enum<T>) and (!globally_stringable<T>)
 inline std::ostream& operator<<(std::ostream& ost, const T v)
   { return (ost << to_int(v)); }
+
+// Overload unary + to convert enum class to underlying type
+template <typename E>
+  requires (is_enum<E>)
+inline constexpr auto operator+(E value) noexcept
+  { return static_cast<std::underlying_type_t<E>>(value); }
+
+// Overload unary + to convert atomic enum class to underlying type
+template <typename E>
+  requires (is_enum<E>)
+inline constexpr auto operator+(const std::atomic<E>& atv)  // must use reference because atomics have no copy constructor
+  { return +(atv.load()); }
+
+// syntactic sugar for a loop with a predetermined number of executions
+#define LOOP(nnn) for ( [[maybe_unused]] auto _ : SRV::indices(nnn) )
+
+// syntactic sugar for a loop with a predetermined number of executions, setting a variable to keep track of the executions
+#define LOOPVAR(var, nnn) for ( auto var : SRV::indices(nnn) )
 
 // ---------------------------------------------------------------------------
 
@@ -1251,27 +1275,23 @@ template <typename C>
 inline void operator+=(C& sus, const std::string_view element)
   { sus += (std::string { element }); }
 
-/*! \brief          Add all elements of a vector to a set or unordered set
+/*! \brief          Add all elements of a [vector] container to a set or unordered set
     \param  sus     destination set or unordered set
     \param  vec     vector to insert
 */
-//template <typename C, typename V>
-//  requires is_sus<C> and is_vector<V> and (std::is_same_v<typename C::value_type, typename V::value_type>)
-//inline void operator+=(C& sus, const V& vec)
-//  { std::copy(vec.cbegin(), vec.cend(), std::inserter(sus, sus.end())); };
-
-/// add all the elements of a [vector] container to a set or unordered set
 template <typename C, typename T>
+  requires is_sus<C> and is_vector<T> and (std::is_same_v<base_type<typename C::key_type>, base_type<typename T::value_type> >)
 inline void operator+=(C& sus, T&& container)
-  requires is_sus<C> and is_vector<T> and (std::is_same_v<base_type<typename C::key_type>, base_type<typename T::value_type> >)
-{ std::for_each( container.begin(), container.end(), [&sus] (auto&& element) { sus += std::forward<typename T::value_type>(element); } ); }
+//  { std::for_each( container.begin(), container.end(), [&sus] (auto&& element) { sus += std::forward<typename T::value_type>(element); } ); }
+  { FOR_ALL(container, [&sus] (auto&& element) { sus += std::forward<typename T::value_type>(element); } ); }
 
 /// add all the elements of a [vector] container to a set or unordered set
 template <typename C, typename T>
-inline void operator+=(C& sus, const T& container)
   requires is_sus<C> and is_vector<T> and (std::is_same_v<base_type<typename C::key_type>, base_type<typename T::value_type> >)
-{ std::for_each( container.begin(), container.end(), [&sus] (const auto& element) { sus += element; } ); }
-//{ sus.append_range(container); }
+inline void operator+=(C& sus, const T& container)
+//  { std::for_each( container.begin(), container.end(), [&sus] (const auto& element) { sus += element; } ); }
+//  { FOR_ALL( container, [&sus] (const auto& element) { sus += element; } ); }
+  { sus.insert_range(container); }
 
 /*! \brief              Remove an element from a set, map, unordered set or unordered map
     \param  sus         destination set or unordered set
@@ -1329,26 +1349,7 @@ inline void operator+=(MUMD& dest, const MUMS& src)
 template <typename V>
   requires (is_vector<V>)
 inline void operator+=(V& dest, V&& src)
-//  { dest.reserve(dest.size() + src.size());
-//    dest.insert(dest.end(), src.begin(), src.end());
-//  }
-  { dest.append_range(src);
-//    dest.insert(dest.end(), src.begin(), src.end());
-  }
-
-/*! \brief        Append one vector to another
-    \param  dest  destination vector
-    \param  src   source vector
-    \return       <i>dest</i> with <i>src</i> appended
-*/
-#if 0
-template <typename V>
-  requires (is_vector<V>)
-void operator+=(V& dest, const V& src)
-  { dest.reserve(dest.size() + src.size());
-    dest.insert(dest.end(), src.begin(), src.end());
-  }
-#endif
+  { dest.append_range(src); }
 
 /*! \brief        Concatenate two vectors
     \param  dest  destination vector
@@ -1360,31 +1361,10 @@ template <typename V>
 V operator+(const V& v1, V&& v2)
 { V tmp(v1.size() + v2.size());
 
-//  rv = v1;
-//  rv += std::forward<V>(v2);
-  
-//  return rv;
   tmp = v1;
 
   return tmp += v2;
 }
-
-/*! \brief        Concatenate two vectors
-    \param  dest  destination vector
-    \param  src   source vector
-    \return       <i>dest</i> with <i>src</i> appended
-*/
-#if 0
-template <typename V> requires (is_vector<V>)
-V operator+(const V& v1, const V& v2)
-{ V rv(v1.size() + v2.size());
-
-  rv = v1;
-  rv += v2;
-  
-  return rv;
-}
-#endif
 
 /*! \brief        Add all the elements of a SUS to a vector
     \param  dest  destination vector
@@ -1396,11 +1376,7 @@ V operator+(const V& v1, const V& v2)
 template <typename V, typename SUS>
   requires (is_vector<V>) and (is_sus<SUS>) and (std::is_same_v<base_type<typename V::value_type>, base_type<typename SUS::value_type>>)
 inline void operator+=(V& vec, const SUS& sus)
-{ //vec.reserve(vec.size() + sus.size());
-
-  //COPY_ALL(sus, back_inserter(vec));
-  vec.append_range(sus);
-}
+  { vec.append_range(sus); }
 
 /*! \brief              Add an element to a vector
     \param  dest        destination vector
@@ -1763,7 +1739,6 @@ template <typename RTYPE, typename S>
 auto VALUES(const S& s) -> std::vector<typename S::value_type>
 { std::vector<typename S::value_type> rv;
 
-//  FOR_ALL(s, [&rv] (const typename S::value_type& v) { rv += v; });
   rv.append_range(s);
 
   return rv;

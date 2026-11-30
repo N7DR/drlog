@@ -1,4 +1,4 @@
-// $Id: cty_data.cpp 293 2026-04-26 14:17:23Z  $
+// $Id: cty_data.cpp 304 2026-11-30 13:02:39Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -104,7 +104,8 @@ cty_record::cty_record(const string_view record)
 // map prefixes if they collide with a continent
   static const STRING_MAP<string> map_prefix { { "EU"s, "EW"s } };
 
-  const vector<string> fields { remove_peripheral_spaces <std::string> (split_string <std::string> ( remove_chars(record, CRLF), ':' )) };   // split the record into fields instead of lines
+//  const vector<string> fields { remove_peripheral_spaces <std::string> (split_string <std::string> ( remove_chars(record, CRLF), ':' )) };   // split the record into fields instead of lines
+  const vector<string> fields { remove_peripheral_spaces <vector<string>> (split_string <string> ( remove_chars(record, CRLF), COLON )) };   // split the record into fields instead of lines
 
   if (fields.size() != CTY_FIELDS_PER_RECORD)                                       // check the number of fields
   { ost << " Error constructing cty_record; record = " << remove_chars(record, CRLF) << endl

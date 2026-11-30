@@ -28,7 +28,8 @@ using namespace std;
 string qtc_entry::to_string(void) const
 { constexpr unsigned int CALL_WIDTH { 12 };
 
-  return (_utc + SPACE_STR + pad_right(_callsign, CALL_WIDTH) + SPACE_STR + _serno);
+//  return (_utc + SPACE_STR + pad_right(_callsign, CALL_WIDTH) + SPACE_STR + _serno);
+  return (_utc + SPACE + pad_right(_callsign, CALL_WIDTH) + SPACE + _serno);
 }
 
 // -----------------------------------  qtc_series  ----------------------------
@@ -147,21 +148,22 @@ unsigned int qtc_series::n_unsent(void) const
 */
 string qtc_series::output_string(const unsigned int n) const
 { if (n >= size())
-    return string();
+    return string { };
 
   const qtc_entry qe { entry(n) };
 
-  string rv { pad_left(_frequency, 5) + SPACE_STR };
+  string rv { pad_left(_frequency, 5) + SPACE };
 
-  rv += (_mode + SPACE_STR + _date + SPACE_STR + _utc + SPACE_STR);
+  rv += (_mode + SPACE + _date + SPACE + _utc + SPACE);
   rv += substring <std::string> (pad_right(_target, 13), 0, 13) + SPACE_STR;
 
-  const vector<string_view> qtc_ser { split_string <std::string_view> (_id, '/') };
+  const vector<string_view> qtc_ser { split_string <string_view> (_id, SLASH) };
 
-  rv += pad_leftz(qtc_ser[0], 3) + "/"s + pad_leftz(qtc_ser[1], 2) + create_string(' ', 5);
-  rv += substring <std::string> (pad_right(_source, 13), 0, 13) + SPACE_STR;
-  rv += qe.utc() + SPACE_STR;
-  rv += substring <std::string> (pad_right(qe.callsign(), 13), 0, 13) + SPACE_STR;
+//  rv += pad_leftz(qtc_ser[0], 3) + "/"s + pad_leftz(qtc_ser[1], 2) + create_string(' ', 5);
+  rv += pad_leftz(qtc_ser[0], 3) + SLASH + pad_leftz(qtc_ser[1], 2) + create_string(SPACE, 5);
+  rv += substring <string> (pad_right(_source, 13), 0, 13) + SPACE;
+  rv += qe.utc() + SPACE;
+  rv += substring <string> (pad_right(qe.callsign(), 13), 0, 13) + SPACE;
   rv += qe.serno();       // this is right-padded with spaces to a width of four
 
   return rv;
@@ -234,7 +236,8 @@ void qtc_database::operator+=(const qtc_series& q)
   SAFELOCK(_qtc_database);
 
   if (q_copy.id().empty())
-    q_copy.id( to_string(_qtc_db.size() + 1) + "/"s + to_string(q.size()) );
+//    q_copy.id( to_string(_qtc_db.size() + 1) + "/"s + to_string(q.size()) );
+    q_copy.id( to_string(_qtc_db.size() + 1) + SLASH + to_string(q.size()) );
 
   _qtc_db += q_copy;
 }
@@ -286,7 +289,8 @@ void qtc_database::read(const string& filename)
 { if (!file_exists(filename))
     return;
 
-  const vector<string> lines { remove_peripheral_spaces <std::string> (to_lines <std::string_view> (read_file(filename))) };
+//  const vector<string> lines { remove_peripheral_spaces <std::string> (to_lines <std::string_view> (read_file(filename))) };
+  const vector<string> lines { remove_peripheral_spaces <vector<string>> (to_lines <string_view> (read_file(filename))) };
 
   unsigned int line_nr { 0 };
 
@@ -310,7 +314,9 @@ void qtc_database::read(const string& filename)
 
   while (line_nr < lines.size())
   { const string&        line   { lines[line_nr++] };
-    const vector<string> fields { remove_trailing_spaces <std::string> (split_string <std::string> (squash(line), ' ')) };
+    //const vector<string> fields { remove_trailing_spaces <std::string> (split_string <std::string> (squash(line), ' ')) };
+    //const vector<string> fields { remove_trailing_spaces <vector<string>> (split_string <string> (squash(line), ' ')) };
+    const vector<string> fields { remove_trailing_spaces <vector<string>> (split_string <string> (squash(line), SPACE)) };
 
     if (fields.size() != 10)
       throw qtc_error(QTC_INVALID_FORMAT, "QTC has "s + to_string(fields.size()) + " fields (should be 10): "s + line);
@@ -436,7 +442,8 @@ string qtc_buffer::unsent_list_as_string(void) const
   size_t nr { 1 };
 
   for (const qtc_entry& qe : _unsent_qtcs)
-  { rv += pad_string(to_string(nr), 4) + ": "s + qe.utc() + SPACE_STR + pad_string(qe.callsign(), 13, PAD::RIGHT) + SPACE_STR + qe.serno();
+  { //rv += pad_string(to_string(nr), 4) + ": "s + qe.utc() + SPACE_STR + pad_string(qe.callsign(), 13, PAD::RIGHT) + SPACE_STR + qe.serno();
+    rv += pad_string(to_string(nr), 4) + ": "s + qe.utc() + SPACE + pad_string(qe.callsign(), 13, PAD::RIGHT) + SPACE + qe.serno();
 
     if (nr++ != _unsent_qtcs.size())
       rv += EOL; 

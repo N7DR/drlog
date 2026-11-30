@@ -1,4 +1,4 @@
-// $Id: drlog.cpp 302 2026-11-15 16:44:41Z  $
+// $Id: drlog.cpp 304 2026-11-30 13:02:39Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -1316,7 +1316,8 @@ int main(int argc, char** argv)
 // now the individual bands
         for (BAND b { MIN_BAND }; b <= MAX_BAND; b = (BAND)((int)b + 1))
 //          FOR_ALL(calls_from_do_not_show_file(b), [&bm = bandmaps[static_cast<unsigned int>(b)]] (const auto& callsign) { bm.do_not_add(callsign); });
-          FOR_ALL(calls_from_do_not_show_file(b), [&bm = bandmaps[to_uint(b)]] (const auto& callsign) { bm.do_not_add(callsign); });
+//          FOR_ALL(calls_from_do_not_show_file(b), [&bm = bandmaps[to_uint(b)]] (const auto& callsign) { bm.do_not_add(callsign); });
+          FOR_ALL(calls_from_do_not_show_file(b), [&bm = bandmaps[+b]] (const auto& callsign) { bm.do_not_add(callsign); });
       }
 
 // set the RBN threshold for each bandmap
@@ -1336,7 +1337,8 @@ int main(int argc, char** argv)
 // add my marker to each bandmap
       for (const auto b : permitted_bands)
       { //bandmap&      bm { bandmaps[static_cast<unsigned int>(b)] };
-        bandmap&      bm { bandmaps[to_uint(b)] };
+        //bandmap&      bm { bandmaps[to_uint(b)] };
+        bandmap&      bm { bandmaps[+b] };
         bandmap_entry be { my_bandmap_entry };
 
         if (b == current_band)
@@ -1350,7 +1352,8 @@ int main(int argc, char** argv)
 // possibly add a mode marker bandmap entry to each bandmap (only in multi-mode contests)
       if (context.mark_mode_break_points())
       { for (const auto b : permitted_bands)
-        { bandmap& bm { bandmaps[ static_cast<unsigned int>(b)] };
+        { //bandmap& bm { bandmaps[ static_cast<unsigned int>(b)] };
+          bandmap& bm { bandmaps[+b] };
 
           bandmap_entry be;
 
@@ -1436,34 +1439,34 @@ int main(int argc, char** argv)
       win_call_history <= WINDOW_CLEAR;                                        // make it visible
 
 // CLUSTER LINE window
-      win_cluster_line.init(context.window_info("CLUSTER LINE"s), WINDOW_NO_CURSOR);
+      win_cluster_line.init(context.window_info("CLUSTER LINE"sv), WINDOW_NO_CURSOR);
 
 // DATE window
-      win_date.init(context.window_info("DATE"s), WINDOW_NO_CURSOR);
+      win_date.init(context.window_info("DATE"sv), WINDOW_NO_CURSOR);
 
 // DRLOG MODE window
-      win_drlog_mode.init(context.window_info("DRLOG MODE"s), WINDOW_NO_CURSOR);
+      win_drlog_mode.init(context.window_info("DRLOG MODE"sv), WINDOW_NO_CURSOR);
 
 // EXCHANGE window
-      win_exchange.init(context.window_info("EXCHANGE"s), COLOUR_YELLOW, COLOUR_MAGENTA, WINDOW_INSERT);
+      win_exchange.init(context.window_info("EXCHANGE"sv), COLOUR_YELLOW, COLOUR_MAGENTA, WINDOW_INSERT);
       win_exchange <= WINDOW_BOLD;
       win_exchange.process_input_function(process_EXCHANGE_input);
 
 // FUZZY window
-      win_fuzzy.init(context.window_info("FUZZY"s), WINDOW_NO_CURSOR);
+      win_fuzzy.init(context.window_info("FUZZY"sv), WINDOW_NO_CURSOR);
 
 // GRID window
-      win_grid.init(context.window_info("GRID"s), WINDOW_NO_CURSOR);
+      win_grid.init(context.window_info("GRID"sv), WINDOW_NO_CURSOR);
 
 // INDICES window
-      win_indices.init(context.window_info("INDICES"s), WINDOW_NO_CURSOR);
+      win_indices.init(context.window_info("INDICES"sv), WINDOW_NO_CURSOR);
 
 // possibly get the indices data (in a separate thread)
       if (!geomagnetic_indices_command.empty())
         jthread(get_indices, geomagnetic_indices_command).detach();
 
 // INDIVIDUAL MESSAGES window; now also handles files that contain an initial (unused) date field; i.e., date: callsign: message
-      win_individual_messages.init(context.window_info("INDIVIDUAL MESSAGES"s), WINDOW_NO_CURSOR);
+      win_individual_messages.init(context.window_info("INDIVIDUAL MESSAGES"sv), WINDOW_NO_CURSOR);
 
       if (!context.individual_messages_file().empty())
       { try
@@ -1497,27 +1500,27 @@ int main(int argc, char** argv)
 
 // INDIVIDUAL QTC COUNT window
       if (send_qtcs)                                                                        // only if it's a contest with QTCs
-      { win_individual_qtc_count.init(context.window_info("INDIVIDUAL QTC COUNT"s), WINDOW_NO_CURSOR);
+      { win_individual_qtc_count.init(context.window_info("INDIVIDUAL QTC COUNT"sv), WINDOW_NO_CURSOR);
         win_individual_qtc_count <= WINDOW_CLEAR;
       }
 
 // INFO window
-      win_info.init(context.window_info("INFO"s), WINDOW_NO_CURSOR);
+      win_info.init(context.window_info("INFO"sv), WINDOW_NO_CURSOR);
       win_info <= WINDOW_CLEAR;                                          // make it visible
 
 // LAST QRG window
-      win_last_qrg.init(context.window_info("LAST QRG"s), WINDOW_NO_CURSOR);
+      win_last_qrg.init(context.window_info("LAST QRG"sv), WINDOW_NO_CURSOR);
 
 // LOCAL TIME window
-      win_local_time.init(context.window_info("LOCAL TIME"s), WINDOW_NO_CURSOR);
+      win_local_time.init(context.window_info("LOCAL TIME"sv), WINDOW_NO_CURSOR);
 
 // LOG window
-      win_log.init(context.window_info("LOG"s), WINDOW_NO_CURSOR);
+      win_log.init(context.window_info("LOG"sv), WINDOW_NO_CURSOR);
       win_log.enable_scrolling();
       win_log.process_input_function(process_LOG_input);
 
 // LOG EXTRACT window; also used for QTCs
-      win_log_extract.init(context.window_info("LOG EXTRACT"s), WINDOW_NO_CURSOR);
+      win_log_extract.init(context.window_info("LOG EXTRACT"sv), WINDOW_NO_CURSOR);
       log_extract_fg = win_log_extract.fg();
       log_extract_bg = win_log_extract.bg();
       editable_log.prepare();                       // now we can size the editable log
@@ -1527,47 +1530,47 @@ int main(int argc, char** argv)
         win_log_extract.process_input_function(process_QTC_input);  // set the input function for the window
 
 // MEMORIES window
-      win_memories.init(context.window_info("MEMORIES"s), WINDOW_NO_CURSOR);
+      win_memories.init(context.window_info("MEMORIES"sv), WINDOW_NO_CURSOR);
 
 // MULT VALUE window
-      win_mult_value.init(context.window_info("MULT VALUE"s), WINDOW_NO_CURSOR);
+      win_mult_value.init(context.window_info("MULT VALUE"sv), WINDOW_NO_CURSOR);
       update_mult_value();
 
 // NAME window (for names from drmaster file; not the same as when name is in the exchange)
-      win_name.init(context.window_info("NAME"s), WINDOW_NO_CURSOR);
+      win_name.init(context.window_info("NAME"sv), WINDOW_NO_CURSOR);
 
 // NEARBY window
-      win_nearby.init(context.window_info("NEARBY"s), WINDOW_NO_CURSOR);
+      win_nearby.init(context.window_info("NEARBY"sv), WINDOW_NO_CURSOR);
 
 // PING window
-      win_ping.init(context.window_info("PING"s), WINDOW_NO_CURSOR);
+      win_ping.init(context.window_info("PING"sv), WINDOW_NO_CURSOR);
 
       if (win_ping.valid() and !ping_table_p.empty())
         jthread(update_pings, ref(win_ping), ref(ping_table_p)).detach();
 
 // POST MONITOR window
-      win_monitored_posts.init(context.window_info("POST MONITOR"s), WINDOW_NO_CURSOR);
+      win_monitored_posts.init(context.window_info("POST MONITOR"sv), WINDOW_NO_CURSOR);
       mp.max_entries(win_monitored_posts.height());               // set the size of the queue
 
 // POSTED BY window
-      win_posted_by.init(context.window_info("POSTED BY"s), WINDOW_NO_CURSOR);
+      win_posted_by.init(context.window_info("POSTED BY"sv), WINDOW_NO_CURSOR);
 
 // PUTATIVE EXCHANGE window
-      win_putative_exchange.init(context.window_info("PUTATIVE EXCHANGE"s), WINDOW_NO_CURSOR);
+      win_putative_exchange.init(context.window_info("PUTATIVE EXCHANGE"sv), WINDOW_NO_CURSOR);
 
 // QTC HINT window
-      win_qtc_hint.init(context.window_info("QTC HINT"s), WINDOW_NO_CURSOR);
+      win_qtc_hint.init(context.window_info("QTC HINT"sv), WINDOW_NO_CURSOR);
       win_qtc_hint_fg = win_qtc_hint.fg();
       win_qtc_hint_bg = win_qtc_hint.bg();
   
 // QUERY 1 window
-      win_query_1.init(context.window_info("QUERY 1"s), WINDOW_NO_CURSOR);
+      win_query_1.init(context.window_info("QUERY 1"sv), WINDOW_NO_CURSOR);
 
 // QUERY N window
-      win_query_n.init(context.window_info("QUERY N"s), WINDOW_NO_CURSOR);
+      win_query_n.init(context.window_info("QUERY N"sv), WINDOW_NO_CURSOR);
 
 // QUICK QSY window
-      win_quick_qsy.init(context.window_info("QUICK QSY"s), WINDOW_NO_CURSOR);
+      win_quick_qsy.init(context.window_info("QUICK QSY"sv), WINDOW_NO_CURSOR);
     
       { const auto& [ freq, m ] { quick_qsy_map.at(current_band) };
 
@@ -1575,30 +1578,30 @@ int main(int argc, char** argv)
       }
   
 // QSLs window
-      win_qsls.init(context.window_info("QSLS"s), WINDOW_NO_CURSOR);
+      win_qsls.init(context.window_info("QSLS"sv), WINDOW_NO_CURSOR);
       update_qsls_window();
 
 // QSO NUMBER window
-      win_qso_number.init(context.window_info("QSO NUMBER"s), WINDOW_NO_CURSOR);
+      win_qso_number.init(context.window_info("QSO NUMBER"sv), WINDOW_NO_CURSOR);
       win_qso_number <= pad_left(to_string(next_qso_number), win_qso_number.width());
 
 // QTC QUEUE window
-      win_qtc_queue.init(context.window_info("QTC QUEUE"s), WINDOW_NO_CURSOR);
+      win_qtc_queue.init(context.window_info("QTC QUEUE"sv), WINDOW_NO_CURSOR);
 
 // QTC STATUS window
-      win_qtc_status.init(context.window_info("QTC STATUS"s), WINDOW_NO_CURSOR);
+      win_qtc_status.init(context.window_info("QTC STATUS"sv), WINDOW_NO_CURSOR);
       win_qtc_status <= "Last QTC: None";
 
 // RATE window
-      win_rate.init(context.window_info("RATE"s), WINDOW_NO_CURSOR);
+      win_rate.init(context.window_info("RATE"sv), WINDOW_NO_CURSOR);
       update_rate_window();
 
 // RECORDING STATUS window
-      win_recording_status.init(context.window_info("RECORDING STATUS"s), WINDOW_NO_CURSOR);
+      win_recording_status.init(context.window_info("RECORDING STATUS"sv), WINDOW_NO_CURSOR);
       update_recording_status_window();
 
 // REMAINING CALLSIGN MULTS window
-      win_remaining_callsign_mults.init(context.window_info("REMAINING CALLSIGN MULTS"s), COLOUR_WHITE, COLOUR_BLUE, WINDOW_NO_CURSOR);
+      win_remaining_callsign_mults.init(context.window_info("REMAINING CALLSIGN MULTS"sv), COLOUR_WHITE, COLOUR_BLUE, WINDOW_NO_CURSOR);
 
       if (restored_data)
         update_remaining_callsign_mults_window(statistics, EMPTY_STR, current_band, current_mode);
@@ -1606,11 +1609,11 @@ int main(int argc, char** argv)
         win_remaining_callsign_mults <= (context.remaining_callsign_mults_list());
 
 // REMAINING COUNTRY MULTS window
-      win_remaining_country_mults.init(context.window_info("REMAINING COUNTRY MULTS"s), COLOUR_WHITE, COLOUR_BLUE, WINDOW_NO_CURSOR);
+      win_remaining_country_mults.init(context.window_info("REMAINING COUNTRY MULTS"sv), COLOUR_WHITE, COLOUR_BLUE, WINDOW_NO_CURSOR);
       update_remaining_country_mults_window(statistics, current_band, current_mode);
 
 // REMAINING EXCHANGE MULTS window(s)
-      { const string         window_name_start          { "REMAINING EXCHANGE MULTS"s };
+      { const string         window_name_start          { "REMAINING EXCHANGE MULTS"sv };
         const vector<string> exchange_mult_window_names { context.window_name_contains(window_name_start) };
 
         for (auto& window_name : exchange_mult_window_names)
@@ -1626,65 +1629,65 @@ int main(int argc, char** argv)
       }
 
 // RIG window (rig status)
-      win_rig.init(context.window_info("RIG"s), WINDOW_NO_CURSOR);
+      win_rig.init(context.window_info("RIG"sv), WINDOW_NO_CURSOR);
 
 // RX ANT window
-      win_rx_ant.init(context.window_info("RX ANT"s), WINDOW_NO_CURSOR);
+      win_rx_ant.init(context.window_info("RX ANT"sv), WINDOW_NO_CURSOR);
 
 // SCORE window
-      win_score.init(context.window_info("SCORE"s), WINDOW_NO_CURSOR);
+      win_score.init(context.window_info("SCORE"sv), WINDOW_NO_CURSOR);
       update_score_window(statistics.points(rules));
 
 // SCORE BANDS window
-      win_score_bands.init(context.window_info("SCORE BANDS"s), WINDOW_NO_CURSOR);
-      win_score_bands < CURSOR_START_OF_LINE < "Score Bands: "s <= join(rules.score_bands(), SPACE);
+      win_score_bands.init(context.window_info("SCORE BANDS"sv), WINDOW_NO_CURSOR);
+      win_score_bands < CURSOR_START_OF_LINE < "Score Bands: "sv <= join(rules.score_bands(), SPACE);
 
 // SCORE MODES window
-      win_score_modes.init(context.window_info("SCORE MODES"s), WINDOW_NO_CURSOR);
-      win_score_modes < CURSOR_START_OF_LINE < "Score Modes: "s <= join(rules.score_modes(), SPACE);
+      win_score_modes.init(context.window_info("SCORE MODES"sv), WINDOW_NO_CURSOR);
+      win_score_modes < CURSOR_START_OF_LINE < "Score Modes: "sv <= join(rules.score_modes(), SPACE);
 
 // SCP window
-      win_scp.init(context.window_info("SCP"s), WINDOW_NO_CURSOR);
+      win_scp.init(context.window_info("SCP"sv), WINDOW_NO_CURSOR);
 
 // SCRATCHPAD window
-      win_scratchpad.init(context.window_info("SCRATCHPAD"s), WINDOW_NO_CURSOR);
+      win_scratchpad.init(context.window_info("SCRATCHPAD"sv), WINDOW_NO_CURSOR);
       win_scratchpad.enable_scrolling();
 
 // SENT RST window
 //  win_sent_rst.init(context.window_info("SENT RST"), WINDOW_NO_CURSOR);
 
 // SERIAL NUMBER window
-      win_serial_number.init(context.window_info("SERIAL NUMBER"s), WINDOW_NO_CURSOR);
+      win_serial_number.init(context.window_info("SERIAL NUMBER"sv), WINDOW_NO_CURSOR);
       win_serial_number <= pad_left(serial_number_string(octothorpe), win_serial_number.width());
 
 // SRSS window
-      win_srss.init(context.window_info("SRSS"s), WINDOW_NO_CURSOR);
-      win_srss <= ( "SR/SS: "s + sunrise(my_latitude, my_longitude) + SLASH + sunset(my_latitude, my_longitude) );
+      win_srss.init(context.window_info("SRSS"sv), WINDOW_NO_CURSOR);
+      win_srss <= ( "SR/SS: "sv + sunrise(my_latitude, my_longitude) + SLASH + sunset(my_latitude, my_longitude) );
 
 // SUMMARY window
-      win_summary.init(context.window_info("SUMMARY"s), COLOUR_WHITE, COLOUR_BLUE, WINDOW_NO_CURSOR);
+      win_summary.init(context.window_info("SUMMARY"sv), COLOUR_WHITE, COLOUR_BLUE, WINDOW_NO_CURSOR);
       display_statistics(statistics.summary_string(rules));
 
 // SYSTEM MEMORY window
-      win_system_memory.init(context.window_info("SYSTEM MEMORY"s), COLOUR_BLACK, COLOUR_GREEN, WINDOW_NO_CURSOR);
+      win_system_memory.init(context.window_info("SYSTEM MEMORY"sv), COLOUR_BLACK, COLOUR_GREEN, WINDOW_NO_CURSOR);
       update_system_memory();
 
 // TIME window
-      win_time.init(context.window_info("TIME"s), WINDOW_NO_CURSOR);  // WHITE / BLACK are default anyway, so don't actually need them
+      win_time.init(context.window_info("TIME"sv), WINDOW_NO_CURSOR);  // WHITE / BLACK are default anyway, so don't actually need them
 
 // TITLE window
-      win_title.init(context.window_info("TITLE"s), COLOUR_BLACK, COLOUR_GREEN, WINDOW_NO_CURSOR);
+      win_title.init(context.window_info("TITLE"sv), COLOUR_BLACK, COLOUR_GREEN, WINDOW_NO_CURSOR);
       win_title <= centre(context.contest_name(), 0);
 
 // WICM window
-      win_wicm.init(context.window_info("WICM"s), WINDOW_NO_CURSOR);
+      win_wicm.init(context.window_info("WICM"sv), WINDOW_NO_CURSOR);
       if (win_wicm.valid())
         wicm_calls_size = win_wicm.height();
 
 // WPM window
       if (rules.permitted_modes().contains(MODE_CW))                                 // don't have a WPM window if CW is not permitted, even if the window is defined in the config file
-      { win_wpm.init(context.window_info("WPM"s), WINDOW_NO_CURSOR);
-        win_wpm <= ( to_string(context.cw_speed()) + " WPM"s );
+      { win_wpm.init(context.window_info("WPM"sv), WINDOW_NO_CURSOR);
+        win_wpm <= ( to_string(context.cw_speed()) + " WPM"sv );
 
         if (cw_p)
           cw_p->speed(context.cw_speed());                    // set computer keyer speed
@@ -1716,18 +1719,18 @@ int main(int argc, char** argv)
       jthread(display_rig_status, 1000ms, rig_ptr).detach();
 
 // CLUSTER MULT window
-      win_cluster_mult.init(context.window_info("CLUSTER MULT"s), WINDOW_NO_CURSOR);
+      win_cluster_mult.init(context.window_info("CLUSTER MULT"sv), WINDOW_NO_CURSOR);
       win_cluster_mult.enable_scrolling();
 
 // CLUSTER SCREEN window
-      win_cluster_screen.init(context.window_info("CLUSTER SCREEN"s), WINDOW_NO_CURSOR);
+      win_cluster_screen.init(context.window_info("CLUSTER SCREEN"sv), WINDOW_NO_CURSOR);
       win_cluster_screen.enable_scrolling();
 
 // RBN LINE window
-      win_rbn_line.init(context.window_info("RBN LINE"s), WINDOW_NO_CURSOR);
+      win_rbn_line.init(context.window_info("RBN LINE"sv), WINDOW_NO_CURSOR);
 
 // BANDMAP window
-      win_bandmap.init(context.window_info("BANDMAP"s), WINDOW_NO_CURSOR);
+      win_bandmap.init(context.window_info("BANDMAP"sv), WINDOW_NO_CURSOR);
 
 // set recent and fade colours for each bandmap
       FOR_ALL(bandmaps, [rc = context.bandmap_recent_colour(), fc = context.bandmap_fade_colours()] (bandmap& bm) { bm.fade_colours(fc);
@@ -1738,7 +1741,7 @@ int main(int argc, char** argv)
       jthread(prune_bandmap, &win_bandmap, &bandmaps).detach();
 
 // BANDMAP FILTER window
-      win_bandmap_filter.init(context.window_info("BANDMAP FILTER"s), WINDOW_NO_CURSOR);
+      win_bandmap_filter.init(context.window_info("BANDMAP FILTER"sv), WINDOW_NO_CURSOR);
 
 // set up correct colours for bandmap filter window
       if (!context.bandmap_filter_enabled())
@@ -1749,9 +1752,8 @@ int main(int argc, char** argv)
       BAND cur_band { current_band };
       MODE cur_mode { current_mode };
 
-//      if (bandmaps.size() > static_cast<unsigned int>(cur_band))     // should always be true; test is to ensure next line is OK
       if (bandmaps.size() > to_uint(cur_band))     // should always be true; test is to ensure next line is OK
-      { bandmap& bm { bandmaps[to_uint(cur_band)] };                   // use map for current band, so column offset is correct
+      { bandmap& bm { bandmaps[+cur_band] };                   // use map for current band, so column offset is correct
 
         bm.filter_enabled(context.bandmap_filter_enabled());
         bm.filter_hide(context.bandmap_filter_hide());
@@ -1762,16 +1764,16 @@ int main(int argc, char** argv)
       }
 
 // BANDMAP SIZE window
-      win_bandmap_size.init(context.window_info("BANDMAP SIZE"s), WINDOW_NO_CURSOR);
+      win_bandmap_size.init(context.window_info("BANDMAP SIZE"sv), WINDOW_NO_CURSOR);
 
 // if any windows overlap, alert the user and exit
-     if (windows_overlap)
-     { alert("ERROR: WINDOWS OVERLAP; consult log or stderr file for details.");
+      if (windows_overlap)
+      { alert("ERROR: WINDOWS OVERLAP; consult log or stderr file for details.");
 
-       sleep_for(5s);
+        sleep_for(5s);
 
-       exit_drlog();
-     }
+        exit_drlog();
+      }
 
 // read a Cabrillo log
   //  logbook cablog;
@@ -2084,7 +2086,7 @@ int main(int argc, char** argv)
     if (cl.value_present("-sim"s))
       jthread(simulator_thread, cl.value("-sim"s), cl.value_present("-n"s) ? from_string<int>(cl.value("-n"s)) : 0).detach();
 
-// force multithreaded
+// force X to be multithreaded
     keyboard.x_multithreaded(true);    // because we might perform an auto backup whilst doing other things with the display
 
     alert("drlog READY"s);
@@ -2292,51 +2294,53 @@ void display_rig_status(const milliseconds poll_period, rig_interface* rigp)
   be.expiration_time(be.time() + MILLION);    // a million seconds in the future
 
   while (true)                                // forever
-  {
-//    {
-      try
-      { while ( rigp -> is_transmitting() )  // K3 idiocy: don't poll while transmitting; although this check is not foolproof
-          sleep_for(poll_period / 10);
-      }
+  { try
+    { while ( rigp -> is_transmitting() )  // K3 idiocy: don't poll while transmitting; although this check is not foolproof
+        sleep_for(poll_period / 10);
+    }
 
-      catch (const rig_interface_error& e)
-      { alert("Error communicating with rig during poll loop"s);
-        sleep_for(poll_period / 2);                      // wait a (relatively) long time if there was an error
-      }
+    catch (const rig_interface_error& e)
+    { alert("Error communicating with rig during poll loop"s);
+      sleep_for(poll_period / 2);                      // wait a (relatively) long time if there was an error
+    }
 
-#if 1
-      if (ok_to_poll_rig)
-      { static polled_status last_status { };
+    if (ok_to_poll_rig)
+    { static polled_status last_status { };
 
-        const polled_status status { rigp -> poll() };
+      const polled_status status { rigp -> poll() };
 
-        { const frequency  f                  { status.f_a() };                                   // frequency of VFO A
-          const frequency  target             { cq_mode_frequency };                              // frequency in CQ mode
-          const frequency  f_b                { status.f_b() };                                   // frequency of VFO B
-          const DRLOG_MODE current_drlog_mode { SAFELOCK_GET(drlog_mode_mutex, drlog_mode) };     // explicitly set to SAP mode if we have QSYed
-          const bool       notch              { status.notch() };                                 // only needed in SSB
+      { const frequency  f                  { status.f_a() };                                   // frequency of VFO A
+        const frequency  target             { cq_mode_frequency };                              // frequency in CQ mode
+        const frequency  f_b                { status.f_b() };                                   // frequency of VFO B
+        const DRLOG_MODE current_drlog_mode { SAFELOCK_GET(drlog_mode_mutex, drlog_mode) };     // explicitly set to SAP mode if we have QSYed
+        const bool       notch              { status.notch() };                                 // only needed in SSB
 
-          if ( (current_drlog_mode == DRLOG_MODE::CQ) and (last_drlog_mode == DRLOG_MODE::CQ) and (target != f) )
-            enter_sap_mode();                                                                     // switch to SAP if we've moved
+        if ( (current_drlog_mode == DRLOG_MODE::CQ) and (last_drlog_mode == DRLOG_MODE::CQ) and (target != f) )
+          enter_sap_mode();                                                                     // switch to SAP if we've moved
 
-          last_drlog_mode = current_drlog_mode;                                                 // keep track of drlog mode
+        last_drlog_mode = current_drlog_mode;                                                 // keep track of drlog mode
 
-          const MODE m { status.m() };
+        const MODE m { status.m() };
 
 // have we changed band (perhaps manually)?
-          if (const BAND sgb { current_band }; sgb != to_BAND(f))
-          { ost << "Band mismatch during poll; sgb (current_band) = " << sgb << ", f = " << f << ", BAND(f) = " << to_BAND(f) << endl;
+        if (const BAND sgb { current_band }; sgb != to_BAND(f))
+        { ost << "Band mismatch during poll; sgb (current_band) = " << sgb << ", f = " << f << ", BAND(f) = " << to_BAND(f) << endl;
 
 // changing bands is ssslllloooowwww, and maybe the rig is in transition in another thread -- holding mutex locks
 // is no good because it's too slow
-            bool need_to_set_band { true };
+          bool need_to_set_band { true };
 
-            frequency new_f;
-            BAND      new_sgb;
+          frequency new_f;
+          BAND      new_sgb;
 
 // see whether the band has changed; max of five attempts
-            for ( [[maybe_unused]] int n { 1 }; need_to_set_band and (n != 5); ++n)
-            { sleep_for(500ms);
+          constexpr int      N_ATTEMPTS { 5 };
+          constexpr duration RETRY_TIME { 500ms };
+
+//            for ( [[maybe_unused]] int n { 1 }; need_to_set_band and (n != 5); ++n)
+            for ( [[maybe_unused]] int n { 1 }; need_to_set_band and (n != N_ATTEMPTS); ++n)
+            { //sleep_for(500ms);
+              sleep_for(RETRY_TIME);
 
               new_f = rig_ptr -> rig_frequency();
 
@@ -2409,7 +2413,6 @@ void display_rig_status(const milliseconds poll_period, rig_interface* rigp)
                   < ( rig_is_split ? WINDOW_NOP : WINDOW_BOLD)
                   < pad_left(f.display_string(), 7)
                   < ( rig_is_split ? WINDOW_NOP : WINDOW_NORMAL)
-//                  < ( is_locked ? "L "s : "  "s )
                   < ( is_locked ? 'L' : SPACE ) < SPACE
                   < status.mode_str()
                   < ( rig_is_split ? WINDOW_BOLD : WINDOW_NORMAL);
@@ -2464,15 +2467,6 @@ void display_rig_status(const milliseconds poll_period, rig_interface* rigp)
          }
       }
 
-#endif
-
-//    }
-
-// be silent if there was an error communicating with the rig
-//    catch (const rig_interface_error& e)
-//    {
-//    }
-
     sleep_for(poll_period);
 
     { SAFELOCK(thread_check);
@@ -2487,6 +2481,14 @@ void display_rig_status(const milliseconds poll_period, rig_interface* rigp)
 }
 
 /*! \brief  Thread to process data from the cluster or the RBN.
+
+    \param  wclp                  pointer to CLUSTER LINE window
+    \param  wcmp                  pointer to CLUSTER MULT window
+    \param  dcp                   pointer to the DX cluster or RBN
+    \param  statistics_p          pointer to the contest statistics
+    \param  location_database_p   pointer to the location database
+    \param  win_bandmap_p         pointer to the BANDMAP window
+    \param  bandmaps_p            pointer to the array of bandmaps
 
     Must start the thread to obtain data before trying to process it with this one;
     pulls the data from the cluster object [and removes those data from it]
@@ -2511,7 +2513,7 @@ void process_rbn_info(window* wclp, window* wcmp, dx_cluster* dcp, running_stati
   const bool   is_rbn                 { (rbn.source() == POSTING_SOURCE::RBN) };
   const bool   is_cluster             { !is_rbn };
   const bool   rbn_beacons            { context.rbn_beacons() };
-  const int    my_cluster_mult_colour { string_to_colour("COLOUR_17"sv) }; // the colour of my call in the CLUSTER MULT window (window is misnamed, as it also displays RBN data)
+  const int    my_cluster_mult_colour { string_to_colour("COLOUR_17"sv) }; // the colour of my call in the CLUSTER MULT window (window is poorly named, as it also displays RBN data)
   const string type_str               { is_rbn ? "RBN"s : "cluster"s };
 
   string                         unprocessed_input;     // data from the cluster that have not yet been processed by this thread
@@ -2860,14 +2862,17 @@ void process_rbn_info(window* wclp, window* wcmp, dx_cluster* dcp, running_stati
         displayed_band = bandmap_display_band;
 
         if (b == displayed_band)
-          bandmaps[to_uint(b)].process_insertion_queue(bandmap_insertion_queues[to_uint(b)], bandmap_win);
+//          bandmaps[to_uint(b)].process_insertion_queue(bandmap_insertion_queues[to_uint(b)], bandmap_win);
+          bandmaps[+b].process_insertion_queue(bandmap_insertion_queues[+b], bandmap_win);
         else
         { ost << "Displayed band appears to have changed; not writing to window; displayed band now = " << displayed_band << endl;
-          bandmaps[to_uint(b)].process_insertion_queue(bandmap_insertion_queues[to_uint(b)]);
+          //bandmaps[to_uint(b)].process_insertion_queue(bandmap_insertion_queues[to_uint(b)]);
+          bandmaps[+b].process_insertion_queue(bandmap_insertion_queues[+b]);
         }
       }
       else
-        bandmaps[to_uint(b)].process_insertion_queue(bandmap_insertion_queues[to_uint(b)]);
+//        bandmaps[to_uint(b)].process_insertion_queue(bandmap_insertion_queues[to_uint(b)]);
+        bandmaps[+b].process_insertion_queue(bandmap_insertion_queues[+b]);
     }
 
     if (cluster_mult_win_was_changed)    // update the window on the screen
@@ -2933,7 +2938,10 @@ void process_rbn_info(window* wclp, window* wcmp, dx_cluster* dcp, running_stati
       update_win_posted_by(posted_by_vector);
 
 // see also repeat() suggestion at: https://stackoverflow.com/questions/17711655/c11-range-based-for-loops-without-loop-variable
-    for ( [[maybe_unused]] auto _ : RANGE(1, POLL_SECS) )    // wait POLL_SECS seconds before getting any more unprocessed info
+//    for ( [[maybe_unused]] auto _ : RANGE(1, POLL_SECS) )    // wait POLL_SECS seconds before getting any more unprocessed info
+//    auto good_indices = std::views::indices(std::ranges::size(v));
+//    for ( [[maybe_unused]] auto _ : SRV::indices(POLL_SECS) )    // wait POLL_SECS seconds before getting any more unprocessed info
+    LOOP(POLL_SECS)    // wait POLL_SECS seconds before getting any more unprocessed info
     {
       { SAFELOCK(thread_check);
 
@@ -2965,7 +2973,9 @@ void get_cluster_info(dx_cluster* cluster_p)
   while (1)                                                 // forever
   { cluster.read();                                         // reads the socket and stores the data inside the cluster object
 
-    for ( [[maybe_unused]] auto _ : RANGE(1, READ_INTERVAL_SEC) )    // check the socket every READ_INTERVAL_SEC seconds
+//    for ( [[maybe_unused]] auto _ : RANGE(1, READ_INTERVAL_SEC) )    // check the socket every READ_INTERVAL_SEC seconds
+//    for ( [[maybe_unused]] auto _ : SRV::indices(READ_INTERVAL_SEC) )    // check the socket every READ_INTERVAL_SEC seconds
+    LOOP(READ_INTERVAL_SEC)    // check the socket every READ_INTERVAL_SEC seconds
     {
       { SAFELOCK(thread_check);
 
@@ -2995,9 +3005,12 @@ void prune_bandmap(window* win_bandmap_p, array<bandmap, NUMBER_OF_BANDS>* bandm
   { FOR_ALL(bandmaps, [] (bandmap& bm) { bm.prune(); } );             // prune all bandmaps
 
 //    bandmap_win <= bandmaps[at_uint(bandmap_display_band)];                    // display the pruned bandmap for the displayed band
-    bandmap_win <= bandmaps[to_uint(bandmap_display_band)];                    // display the pruned bandmap for the displayed band
+//    bandmap_win <= bandmaps[to_uint(bandmap_display_band)];                    // display the pruned bandmap for the displayed band
+    bandmap_win <= bandmaps[+bandmap_display_band];                    // display the pruned bandmap for the displayed band
 
-    for ( [[maybe_unused]] auto _ : RANGE(1, PRUNE_INTERVAL_SEC) )    // check once per second for a minute
+//    for ( [[maybe_unused]] auto _ : RANGE(1, PRUNE_INTERVAL_SEC) )    // check once per second for a minute
+//    for ( [[maybe_unused]] auto _ : SRV::indices(PRUNE_INTERVAL_SEC) )    // check once per second for a minute
+    LOOP(PRUNE_INTERVAL_SEC)    // check once per second for a minute
     {
       { SAFELOCK(thread_check);
 
@@ -3229,10 +3242,11 @@ void process_CALL_input(window* wp, const keyboard_event& e)
 
         const bool spot_status { cluster_p -> spot(callsign, qrg, comment) };
 
-        if (spot_status)
-          alert("posted spot: "s + callsign + ", " + qrg + ", " + comment);
-        else
-          alert("error posting spot: "s + callsign + ", " + qrg + ", " + comment);
+//        if (spot_status)
+//          alert("posted spot: "s + callsign + ", " + qrg + ", " + comment);
+//        else
+//          alert("error posting spot: "s + callsign + ", " + qrg + ", " + comment);
+        alert( (spot_status ? "posted"s : "error posting"s) + " spot: "s + callsign + ", " + qrg + ", " + comment );
       }
     }
 
@@ -3326,7 +3340,8 @@ void process_CALL_input(window* wp, const keyboard_event& e)
 // update bandmap
         FOR_ALL(bandmaps, [] (bandmap& bm) { bm.increment_version(); });  // to handle case of multiple quick band changes
 
-        bandmap& bm { bandmaps[to_uint(new_band)] };
+//        bandmap& bm { bandmaps[to_uint(new_band)] };
+        bandmap& bm { bandmaps[+new_band] };
 
         ost << "displaying band map for band: " << to_string(new_band) << 'm' << endl;
 
@@ -3447,8 +3462,7 @@ void process_CALL_input(window* wp, const keyboard_event& e)
   if (!processed and (e.symbol() == XK_F11))
   { const string contents { remove_peripheral_spaces <string> (win.read()) };  // can't use string_view here
 
-//    bandmap& bm = bandmaps[static_cast<unsigned int>(cur_band)];        // use current bandmap to make it easier to display column offset
-    bandmap& bm = bandmaps[to_uint(cur_band)];        // use current bandmap to make it easier to display column offset
+    bandmap& bm = bandmaps[+cur_band];        // use current bandmap to make it easier to display column offset
 
     if (contents.empty())     // cycle amongst OFF / HIDE / SHOW
     { if (bm.filter_enabled() and bm.filter_show())
@@ -3563,7 +3577,7 @@ void process_CALL_input(window* wp, const keyboard_event& e)
             set_bandmap_display_band(2);    // start at command[2]
         }
 
-        win_bandmap <= bandmaps[to_int(bandmap_display_band)];
+        win_bandmap <= bandmaps[+bandmap_display_band];
 
         goto FINISHED_PROCESSING_COMMAND;
       }
@@ -3591,7 +3605,7 @@ void process_CALL_input(window* wp, const keyboard_event& e)
       { if (const auto posn { command.find(SPACE) }; posn != string_view::npos)
           FOR_ALL(bandmaps, [cull_function = from_string<int>(substring <string> (command, posn))] (bandmap& bm) { bm.cull_function(cull_function); } );
 
-        bandmap& bm { bandmaps[to_uint(current_band)] };
+        bandmap& bm { bandmaps[+current_band] };
 
         win_bandmap <= bm;
         display_bandmap_filter(bm);
@@ -3705,7 +3719,8 @@ void process_CALL_input(window* wp, const keyboard_event& e)
 
           do_not_show(callsign);
 
-          win_bandmap <= bandmaps[to_uint(current_band)];
+//          win_bandmap <= bandmaps[to_uint(current_band)];
+          win_bandmap <= bandmaps[+current_band];
         }
 
         goto FINISHED_PROCESSING_COMMAND;
@@ -3913,13 +3928,8 @@ FINISHED_PROCESSING_COMMAND:
 
             if (new_band != cur_band)
             { bandmap_display_band = new_band;
-
               current_band = new_band;
-
-//              bandmap& bm { bandmaps[static_cast<unsigned int>(new_band)] };
-//              win_bandmap <= bm;
-
-              win_bandmap <= bandmaps[to_uint(new_band)];
+              win_bandmap <= bandmaps[+new_band];
 
 // update displays of needed mults
               update_remaining_callsign_mults_window(statistics, string { }, cur_band, m);
@@ -3967,7 +3977,7 @@ FINISHED_PROCESSING_COMMAND:
         be.expiration_time(be.time() + context.bandmap_decay_time_local() * 60);
         be.calculate_mult_status(rules, statistics);
 
-        bandmap& bandmap_this_band { bandmaps[static_cast<unsigned int>(cur_band)] };
+        bandmap& bandmap_this_band { bandmaps[+cur_band] };
 
         bandmap_this_band += be;
         win_bandmap <= bandmap_this_band;
@@ -4093,7 +4103,7 @@ FINISHED_PROCESSING_COMMAND:
         be.expiration_time(be.time() + context.bandmap_decay_time_local() * 60);
         be.calculate_mult_status(rules, statistics);
 
-        bandmap& bandmap_this_band { bandmaps[static_cast<unsigned int>(be.band())] };
+        bandmap& bandmap_this_band { bandmaps[+be.band()] };
 
         const bandmap_entry old_be { bandmap_this_band[callsign] };
 
@@ -4128,7 +4138,8 @@ FINISHED_PROCESSING_COMMAND:
 // assume it's a call -- look for the same call in the current bandmap, as displayed
     bandmap_entry be;               // default entry
 
-    const BM_ENTRIES entries { bandmaps[to_uint(current_band)].displayed_entries() };
+//    const BM_ENTRIES entries { bandmaps[to_uint(current_band)].displayed_entries() };
+    const BM_ENTRIES entries { bandmaps[+current_band].displayed_entries() };
 
     if (const auto cit { FIND_IF(entries, [&original_contents] (const bandmap_entry& be) { return (be.callsign() == original_contents); }) }; cit != entries.cend())
     { found_call = true;
@@ -4173,8 +4184,8 @@ FINISHED_PROCESSING_COMMAND:
   if (!processed and e.is_control() and (e.symbol() == XK_KP_Enter))
   { string results;
 
-    for (const auto& b : permitted_bands_set)
-    { bandmap& bm { bandmaps[static_cast<unsigned int>(b)] };            // use current bandmap to make it easier to display column offset
+    for (const auto b : permitted_bands_set)
+    { bandmap& bm { bandmaps[+b] };            // use current bandmap to make it easier to display column offset
 
       if (const bandmap_entry be { bm[original_contents] }; !be.empty())
       { if (!results.empty())
@@ -4183,7 +4194,7 @@ FINISHED_PROCESSING_COMMAND:
       }
     }
 
-    results = original_contents + ( results.empty() ? ": No posts found"s : ( ": "s + results ) );
+    results = original_contents + ( results.empty() ? ": No posts found"s : ( COLON_SPACE + results ) );
     alert(results, SHOW_TIME::NO_SHOW);
 
     processed = true;
@@ -4233,8 +4244,7 @@ FINISHED_PROCESSING_COMMAND:
         be.calculate_mult_status(rules, statistics);
         be.is_needed(is_needed);
 
-//        bandmap& bandmap_this_band { bandmaps[static_cast<unsigned int>(cur_band)] };
-        bandmap& bandmap_this_band { bandmaps[to_uint(cur_band)] };
+        bandmap& bandmap_this_band { bandmaps[+cur_band] };
 
         bandmap_this_band += be;
         win_bandmap <= bandmap_this_band;
@@ -4328,8 +4338,7 @@ FINISHED_PROCESSING_COMMAND:
 
       update_quick_qsy();
 
-//      const int16_t nskip { static_cast<int16_t>( (bandmaps[static_cast<unsigned int>(cur_band)].cull_function() == 1) ? (win_bandmap.height() - 1) : 24 ) };
-      const int16_t nskip { static_cast<int16_t>( (bandmaps[to_uint(cur_band)].cull_function() == 1) ? (win_bandmap.height() - 1) : 24 ) };
+      const int16_t nskip { static_cast<int16_t>( (bandmaps[+cur_band].cull_function() == 1) ? (win_bandmap.height() - 1) : 24 ) };
 
       processed = process_bandmap_function(e.is_alt(SEMICOLON) ? BANDMAP_DIRECTION::DOWN : BANDMAP_DIRECTION::UP, nskip);  // move by (nskip + 1) stations
     }
@@ -4388,7 +4397,8 @@ FINISHED_PROCESSING_COMMAND:
                                                      bm += be; 
                                                  });
 
-          if (&bm == &(bandmaps[to_uint(bandmap_display_band)]))   // re-display currently displayed bandmap
+//          if (&bm == &(bandmaps[to_uint(bandmap_display_band)]))   // re-display currently displayed bandmap
+          if (&bm == &(bandmaps[+bandmap_display_band]))   // re-display currently displayed bandmap
             win_bandmap <= bm;
         }
 
@@ -4500,7 +4510,8 @@ FINISHED_PROCESSING_COMMAND:
         { if (scp_index == -1)
           { scp_index = 0;                                // go to first call
           
-            if (all_matches[scp_index] == remove_peripheral_spaces <string> (win.read()))               // there was a best match and it's the same as the first SCP/fuzzy match
+//            if (all_matches[scp_index] == remove_peripheral_spaces <string> (win.read()))               // there was a best match and it's the same as the first SCP/fuzzy match
+            if (all_matches[scp_index] == remove_peripheral_spaces <string_view> (win.read()))               // there was a best match and it's the same as the first SCP/fuzzy match
               scp_index = min(scp_index + 1, static_cast<int>(all_matches.size() - 1));
           }
           else
@@ -4552,14 +4563,14 @@ FINISHED_PROCESSING_COMMAND:
   if (!processed and e.symbol() == XK_KP_Delete and e.is_unmodified())
   { do_not_show(original_contents);
 
-    processed = ( win_bandmap <= (bandmaps[to_uint(current_band)]), true );
+    processed = ( win_bandmap <= (bandmaps[+current_band]), true );
   }
 
 // Alt KP Del -- remove from bandmap and add to do-not-add list and file, for this band only
   if (!processed and e.symbol() == XK_KP_Delete and e.is_alt())
   { do_not_show(original_contents, current_band);
 
-    processed = ( win_bandmap <= (bandmaps[to_uint(current_band)]), true );
+    processed = ( win_bandmap <= (bandmaps[+current_band]), true );
   }
 
 // ` -- SWAP RIT and XIT
@@ -4680,14 +4691,12 @@ FINISHED_PROCESSING_COMMAND:
     { const BAND band_b { to_BAND(f_b) };
 
 // assume it's a call -- look for the same call in the VFO B bandmap
-//      bandmap_entry be { bandmaps[static_cast<unsigned int>(band_b)][original_contents] };
-      bandmap_entry be { bandmaps[to_uint(band_b)][original_contents] };
+      bandmap_entry be { bandmaps[+band_b][original_contents] };
 
       if (!(be.callsign().empty()))
         rig_ptr -> rig_frequency_b(be.freq());
       else                                          // didn't find an exact match; try a substring search
-      { //be = bandmaps[static_cast<unsigned int>(band_b)].substr(original_contents);
-        be = bandmaps[to_uint(band_b)].substr(original_contents);
+      { be = bandmaps[+band_b].substr(original_contents);
 
         if (!(be.callsign().empty()))
         { rig_ptr -> rig_frequency_b(be.freq());
@@ -4813,7 +4822,8 @@ FINISHED_PROCESSING_COMMAND:
 
 //    update_based_on_frequency_change(old_frequency, old_mode);
 
-    win_bandmap <= bandmaps[to_uint(current_band)];
+//    win_bandmap <= bandmaps[to_uint(current_band)];
+    win_bandmap <= bandmaps[+current_band];
 
     processed = true;
   }
@@ -4828,7 +4838,9 @@ FINISHED_PROCESSING_COMMAND:
 
 // KP- -- toggle 50Hz/200Hz bandwidth if on CW; centre RIT if on SSB and RIT is on
   if (!processed and e.is_unmodified() and e.symbol() == XK_KP_Subtract)
-  { switch (current_mode)
+  { //ost << "PRESSED TOGGLE" << endl;
+
+    switch (current_mode)
     { case MODE_CW :
         processed = cw_toggle_bandwidth();
         break;
@@ -4844,7 +4856,7 @@ FINISHED_PROCESSING_COMMAND:
 
 // KP5 -- centre RIT if on SSB and RIT is on
   if (!processed and e.is_unmodified() and ( (e.symbol() == XK_KP_5) or (e.symbol() == XK_KP_Begin) ) )     // XK_KP_Begin seems to be non-Num_lock KP5
-  { if ( (current_mode == MODE_SSB) and rig_ptr -> rit_enabled() )
+  { if ( (current_mode == MODE_SSB) and (rig_ptr -> rit_enabled()) )
       rig_ptr -> rit(0);
 
     processed = true;
@@ -4852,8 +4864,7 @@ FINISHED_PROCESSING_COMMAND:
 
 // CTRL-G -- display QRG of call
   if (!processed and (e.is_control('g')))
-  { const BAND b       { current_band };
-    const int  band_nr { static_cast<int>(b) };
+  { const int  band_nr { to_int(current_band) };
 
     lock_guard lg(last_posted_qrg_mutex[band_nr]);
 
@@ -4874,7 +4885,7 @@ FINISHED_PROCESSING_COMMAND:
 
       rig_ptr -> rig_frequency(f);
 
-      bandmap& bm { bandmaps[to_uint(current_band)] };
+      bandmap& bm { bandmaps[+current_band] };
 
       win_bandmap <= bm;
     }
@@ -5338,7 +5349,7 @@ void process_EXCHANGE_input(window* wp, const keyboard_event& e)
 // what exchange mults came from this qso? there ought to be a better way of doing this
             if (!no_exchange_mults_this_qso)
             { for (const auto& current_exchange_mult : new_worked_exchange_mults)
-              { STRING_SET difference;
+              { STRING_SET difference { };
 
                 const MULT_SET& current_values { current_exchange_mult.second };
 
@@ -5375,7 +5386,7 @@ void process_EXCHANGE_input(window* wp, const keyboard_event& e)
 // perform any changes to the bandmaps
 
 // if we are in CQ mode, then remove this call if it's present elsewhere in the bandmap ... we assume he isn't CQing and SAPing simultaneously on the same band
-          bandmap& bandmap_this_band { bandmaps[to_uint(cur_band)] };
+          bandmap& bandmap_this_band { bandmaps[+cur_band] };
 
           if (drlog_mode == DRLOG_MODE::CQ)
           { bandmap_this_band -= qso.callsign();
@@ -5547,7 +5558,8 @@ void process_EXCHANGE_input(window* wp, const keyboard_event& e)
   if (!processed and e.is_ctrl() and (e.symbol() == XK_Right))
   { const cursor original_posn      { win.cursor_position() };
     const string contents           { win.read(0, original_posn.y()) };
-    const string truncated_contents { remove_trailing_spaces <string> (contents) };
+//    const string truncated_contents { remove_trailing_spaces <string> (contents) };
+    const string_view truncated_contents { remove_trailing_spaces <string_view> (contents) };
 
     if (truncated_contents.empty())                // there are no words
       win <= CURSOR_START_OF_LINE;
@@ -5837,8 +5849,7 @@ void process_LOG_input(window* wp, const keyboard_event& e)
 // pretend that we just entered this station on the bandmap by hand
 // do this just for QSOs that have changed
             if (!contains(original_qsos, qso))
-            { //bandmap& bm { bandmaps[static_cast<unsigned int>(qso.band())] };
-              bandmap& bm { bandmaps[to_uint(qso.band())] };
+            { bandmap& bm { bandmaps[+(qso.band())] };
 
               bandmap_entry be;                       // defaults to manual entry
 
@@ -5916,7 +5927,7 @@ void process_LOG_input(window* wp, const keyboard_event& e)
             }
           }
 
-          if (&bm == &(bandmaps[to_uint(current_band)]))
+          if (&bm == &(bandmaps[+current_band]))
             win_bandmap <= bm;
         }
       }
@@ -6217,7 +6228,6 @@ void populate_win_info(const string_view callsign)
     win_info < cursor(0, win_info.height() - 2) < location_db.canonical_prefix(callsign) < ": "s
                                                 < pad_left(bearing(callsign), 5)         < SPACE
                                                 < sunrise_time                           < SLASH      < sunset_time
-//                                                < (daylight ? "(D)"s : "(N)"s);
                                                 < delimit( (daylight ? 'D' : 'N'), PARENTHESES);
 
     const string name_plus_continent_str { name_str + SPACE + delimit(location_db.continent(callsign), SQUARE_BRACKETS) };
@@ -6327,6 +6337,74 @@ void populate_win_info(const string_view callsign)
   win_info.refresh();
 }
 
+#if 0
+string expand_cw_message(const string_view msg)
+{ const bool contains_octothorpe { msg.contains(OCTOTHORPE) };
+  const bool contains_per_cent   { msg.contains(PER_CENT) };
+  const char t_char_to_send      { t_char(long_t) };   // the character to send for a zero
+
+  string serno_replaced;
+
+  if (contains_octothorpe or contains_per_cent)
+  { string serno_str { to_string(octothorpe) };      // convert serial number to string
+
+    if (!context.short_serno())                           // if send leading Ts
+      serno_str = pad_left(serno_str, (octothorpe < 1000 ? 3 : 4), 'T');  // always send at least three characters in a serno, because predictability in exchanges is important
+
+    if (serno_spaces)                                               // number of short spaces to add when sending serno
+    { const string spaces { create_string(CARET, serno_spaces) };   // string of spaces to insert between each character
+      const string tmp    { serno_str };
+
+      serno_str.clear();
+
+      for_each(tmp.cbegin(), prev(tmp.cend()), [spaces, &serno_str] (const char c) { serno_str += (c + spaces); } );  // add spaces after all except last character
+
+      serno_str += last_char(tmp);
+    }
+
+    if ( (long_t > 0) and (octothorpe < 100) )
+    { const int  n_to_find    { (octothorpe < 10 ? 2 : 1) };
+
+      bool found_all { false };
+      int  n_found   { 0 };
+
+      for (size_t n { 0 }; !found_all and (n < serno_str.size() - 1); ++n)
+      { if ( !found_all and (serno_str[n] == 'T') )
+        { serno_str[n] = t_char_to_send;
+          found_all = (++n_found == n_to_find);
+        }
+      }
+    }
+
+    string percent_str { serno_str };
+
+    if (contains_per_cent)
+    { for (size_t idx { 0 }; idx < percent_str.size(); ++idx)
+      { if (percent_str[idx] == '0')
+          percent_str[idx] = t_char_to_send;
+
+        if (percent_str[idx] == '9')
+          percent_str[idx] = 'N';
+      }
+    }
+
+    serno_replaced = replace(msg, OCTOTHORPE, serno_str);
+    serno_replaced = replace(serno_replaced, PER_CENT, percent_str);
+  }
+
+//  const string at_replaced { replace( (octothorpe_replaced.empty() ? msg : octothorpe_replaced), "@"s, at_call) };
+//  const string at_replaced { replace( (percent_replaced.empty() ? msg : percent_replaced), "@"s, at_call) };    // this doesn't look quite right
+  const string at_replaced { replace( (serno_replaced.empty() ? msg : serno_replaced), COMAT, at_call) };
+
+  SAFELOCK(last_exchange);
+
+  const string asterisk_replaced { replace(at_replaced, ASTERISK, last_exchange) };
+
+  return asterisk_replaced;
+}
+#endif
+
+#if 1
 /*! \brief          Expand a CW message, replacing special characters
     \param  msg     the original message
     \return         <i>msg</i> with special characters replaced by their intended values
@@ -6403,6 +6481,7 @@ string expand_cw_message(const string_view msg)
 
   return asterisk_replaced;
 }
+#endif
 
 /// Thread function to simulate keystrokes
 void keyboard_test(void)
@@ -8170,7 +8249,8 @@ bool fast_cw_bandwidth(void)
     Performs an immediate update on the screen
 */
 bool process_change_in_bandmap_column_offset(const KeySym symbol)
-{ bandmap& bm { bandmaps[to_uint(current_band)] };
+{ //bandmap& bm { bandmaps[to_uint(current_band)] };
+  bandmap& bm { bandmaps[+current_band] };
 
   const bool is_increment { ( (symbol == XK_KP_6) or (symbol == XK_KP_Right) ) };
 
@@ -8318,10 +8398,12 @@ void process_keypress_F1(const string_view original_contents)
     }
     else
     { //bandmap_entry be { bandmaps[at_uint(bandmap_display_band)][original_contents] };   // K3 requires VFO IND to be set to YES
-      bandmap_entry be { bandmaps[to_uint(bandmap_display_band)][original_contents] };   // K3 requires VFO IND to be set to YES
+      //bandmap_entry be { bandmaps[to_uint(bandmap_display_band)][original_contents] };   // K3 requires VFO IND to be set to YES
+      bandmap_entry be { bandmaps[+bandmap_display_band][original_contents] };   // K3 requires VFO IND to be set to YES
 
       if (be.callsign().empty())          // didn't find an exact match; try a substring search
-        be = bandmaps[to_uint(bandmap_display_band)].substr(original_contents);
+//        be = bandmaps[to_uint(bandmap_display_band)].substr(original_contents);
+        be = bandmaps[+bandmap_display_band].substr(original_contents);
 
       const BAND old_b_band { to_BAND(rig_ptr -> rig_frequency_b()) };
 
@@ -8591,7 +8673,8 @@ void update_based_on_frequency_change(const frequency f, const MODE m)
 // really need a way to say that if a pre-emptive change (; or ') has occurred since we started the routine, we should
 // abort and not display anything.
 
-      bandmap& bm { bandmaps[to_uint(mbe_copy.band())] };
+//      bandmap& bm { bandmaps[to_uint(mbe_copy.band())] };
+      bandmap& bm { bandmaps[+(mbe_copy.band())] };
       safelock bm_lock(bm._bandmap_mutex);             // attempt to stop race condition with ; and '
 
       display_band_mode(win_band_mode, mbe_copy.band(), mbe_copy.mode());
@@ -8603,7 +8686,8 @@ void update_based_on_frequency_change(const frequency f, const MODE m)
         my_bandmap_entry = mbe_copy;
       }
 
-      bandmap& displayed_bm { bandmaps[to_uint(bandmap_display_band)] };
+//      bandmap& displayed_bm { bandmaps[to_uint(bandmap_display_band)] };
+      bandmap& displayed_bm { bandmaps[+bandmap_display_band] };
 
       update_bandmap_window(displayed_bm);
       display_bandmap_filter(bm);
@@ -8662,7 +8746,8 @@ void update_based_on_frequency_change(const frequency f, const MODE m)
     This is NOT the version of process_bandmap_function() that is used with the ";" and "'" keys.
 */
 bool process_bandmap_function(BANDMAP_MEM_FUN_P fn_p, const BANDMAP_DIRECTION dirn, const int16_t nskip)
-{ bandmap& bm { bandmaps[to_uint(current_band)] };
+{ //bandmap& bm { bandmaps[to_uint(current_band)] };
+  bandmap& bm { bandmaps[+current_band] };
 
   safelock bm_lock(bm._bandmap_mutex);    // hold the lock for this entire routine; this essentially forces this update to occur on-screen
 
@@ -8756,7 +8841,8 @@ bool process_bandmap_function(BANDMAP_MEM_FUN_P fn_p, const BANDMAP_DIRECTION di
 bool process_bandmap_function(const BANDMAP_DIRECTION dirn, const int16_t nskip)
 { constexpr frequency MAX_SKEW { 95_Hz };
 
-  bandmap& bm { bandmaps[to_uint(current_band)] };
+//  bandmap& bm { bandmaps[to_uint(current_band)] };
+  bandmap& bm { bandmaps[+current_band] };
 
   safelock bm_lock(bm._bandmap_mutex);
 
@@ -9171,8 +9257,11 @@ void update_bandmap_size_window(void)
     for (const auto b : permitted_bands)
     { const cursor c_posn { 0, line_nr++ };
 
+//      win_bandmap_size < c_posn < pad_left(to_string(b), 3)                           // low band is on bottom
+//                       < pad_left(bandmaps[to_uint(b)].count_displayed_entries_no_markers(), 5);
       win_bandmap_size < c_posn < pad_left(to_string(b), 3)                           // low band is on bottom
-                       < pad_left(bandmaps[to_uint(b)].count_displayed_entries_no_markers(), 5);
+                       < pad_left(bandmaps[+b].count_displayed_entries_no_markers(), 5);
+
     }
 
     win_bandmap_size.refresh();
@@ -9210,7 +9299,8 @@ void do_not_show(const string_view callsign, const BAND b)
   if (b == ALL_BANDS)
     FOR_ALL(bandmaps, [&dns] (bandmap& bm) { dns(bm); });
   else                          // single band
-    dns(bandmaps[to_uint(b)]);
+//    dns(bandmaps[to_uint(b)]);
+    dns(bandmaps[+b]);
 
   calls_to_do_not_show_file(calls_from_do_not_show_file(b) + callsign, b);
 }
@@ -9576,7 +9666,8 @@ STRING_SET calls_from_do_not_show_file(const BAND b)
   STRING_SET rv;
 
   try
-  { FOR_ALL( remove_peripheral_spaces <string_view> (to_lines <string_view> (to_upper(read_file(context_path, filename)))), [&rv] (const auto& callsign) { rv += callsign; } );
+  { //FOR_ALL( remove_peripheral_spaces <string_view> (to_lines <string_view> (to_upper(read_file(context_path, filename)))), [&rv] (const auto& callsign) { rv += callsign; } );
+    FOR_ALL( remove_peripheral_spaces <vector<string_view>> (to_lines <string_view> (to_upper(read_file(context_path, filename)))), [&rv] (const auto& callsign) { rv += callsign; } );
   }
 
   catch (...)     // not an error if a do-not-show file does not exist

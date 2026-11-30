@@ -1,4 +1,4 @@
-// $Id: drlog_context.cpp 300 2026-09-20 15:46:17Z  $
+// $Id: drlog_context.cpp 304 2026-11-30 13:02:39Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -551,7 +551,8 @@ void drlog_context::_process_configuration_file(const string_view filename)
 //   exchange prefill file = [ exchange-field-name, filename ]
     if ( (LHS == "EXCHANGE PREFILL FILE"sv) or (LHS == "EXCHANGE PREFILL FILES"sv) )
     { //for (const auto& file : vector<string> { remove_peripheral_spaces <std::string> (delimited_substrings <std::string> (rhs, '[', ']', DELIMITERS::DROP)) })
-      for (const auto& file : vector<string> { remove_peripheral_spaces <string> (delimited_substrings <string> (rhs, SQUARE_BRACKETS, DELIMITERS::DROP)) })
+//      for (const auto& file : vector<string> { remove_peripheral_spaces <string> (delimited_substrings <string> (rhs, SQUARE_BRACKETS, DELIMITERS::DROP)) })
+      for (const auto& file : vector<string> { remove_peripheral_spaces <vector<string>> (delimited_substrings <string> (rhs, SQUARE_BRACKETS, DELIMITERS::DROP)) })
       { if (const vector<string> fields { clean_split_string <string> (file) }; fields.size() == 2)
           _exchange_prefill_files[to_upper(fields[0])] = fields[1];
       }

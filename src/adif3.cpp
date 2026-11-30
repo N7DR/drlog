@@ -1,4 +1,4 @@
-// $Id: adif3.cpp 296 2026-06-01 07:01:30Z  $
+// $Id: adif3.cpp 303 2026-11-24 20:23:08Z  $
 
 // Released under the GNU Public License, version 2
 
@@ -69,8 +69,6 @@ void adif3_field::_normalise(void)
 /// verify that values are legal
 void adif3_field::_verify(void) const
 { using enum ADIF3_DATA_TYPE;
-
-  const string_view COLON_SPACE { ": "sv };
 
   switch (_type)
   { case DATE :                                      // YYYYMMDD
@@ -358,7 +356,7 @@ size_t adif3_record::import_and_eat(const string_view str, const size_t posn, co
     return string::npos;
 #endif
 
-// this is a little faster than the above
+// this is a little faster -- although much more verbose -- than the above
 #if 1
   size_t posn_2 { posn_1 };
 
@@ -509,7 +507,7 @@ adif3_file::adif3_file(const vector<string>& path, const string_view filename, c
     \param      m           ADIF3 mode to match
     \return     filename    Return all the QSO records that match <i>callsign</i>, <i>b</i> and <i>m</i>
 */
-std::vector<adif3_record> adif3_file::matching_qsos(const string_view callsign, const string_view b, const string_view m) const
+vector<adif3_record> adif3_file::matching_qsos(const string_view callsign, const string_view b, const string_view m) const
 { vector<adif3_record> rv;
 
   const auto [begin_it, end_it] { _map_data.equal_range(callsign) };
@@ -528,7 +526,7 @@ std::vector<adif3_record> adif3_file::matching_qsos(const string_view callsign, 
     \param      callsign    call to match
     \return     filename    Return all the QSO records that match <i>callsign</i>
 */
-std::vector<adif3_record> adif3_file::matching_qsos(const string_view callsign) const
+vector<adif3_record> adif3_file::matching_qsos(const string_view callsign) const
 { vector<adif3_record> rv;
 
   const auto [begin_it, end_it] { _map_data.equal_range(callsign) };
@@ -542,7 +540,7 @@ std::vector<adif3_record> adif3_file::matching_qsos(const string_view callsign) 
     \param      str     string of contents of filae
     \return             position of first "<" after the end of the header
 */
-size_t skip_adif3_header(const std::string_view str)
+size_t skip_adif3_header(const string_view str)
 { const auto posn_1 { case_insensitive_find(str, "<EOH>"sv) };
 
   return ( (posn_1 == string_view::npos) ? 0 : (str.find(LEFT_ANGLE_BRACKET, posn_1 + 1)) ); // either start of file or first "<" after "<EOH>"
@@ -1142,7 +1140,6 @@ const FLAT_STRING_SET adif3_field::_ENUMERATION_MODE
 };
 
 /// legal values of QSL_RCVD
-//const STRING_SET adif3_field::_ENUMERATION_QSL_RECEIVED { "Y"s, "N"s, "R"s, "I"s, "V"s };
 const FLAT_STRING_SET adif3_field::_ENUMERATION_QSL_RECEIVED { "Y"s, "N"s, "R"s, "I"s, "V"s };
 
 /// fields that are not to be output

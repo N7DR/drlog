@@ -1,4 +1,4 @@
-// $Id: bands-modes.h 302 2026-11-15 16:44:41Z  $
+// $Id: bands-modes.h 304 2026-11-30 13:02:39Z  $
 
 // Released under the GNU Public License, version 2
 //   see: https://www.gnu.org/licenses/gpl-2.0.html
@@ -42,11 +42,14 @@ enum class BAND { BAND_160 = 0,
                   BAND_6,
                   ANY_BAND,
                   ALL_BANDS = ANY_BAND,
-                  MIN_BAND = BAND_160,
-                  MAX_BAND = BAND_6
+//                  MIN_BAND = BAND_160,
+//                  MAX_BAND = BAND_6
                 };                        // these MUST be in order of increasing frequency
 
 using enum BAND;  // save typing and confusing naming wherever BAND is used
+
+constexpr BAND MIN_BAND { BAND_160 };
+constexpr BAND MAX_BAND { BAND_6 };
 
 constexpr unsigned int NUMBER_OF_BANDS { to_uint(MAX_BAND) + 1 };           ///< how many bands does drlog know about?
 constexpr unsigned int N_BANDS         { NUMBER_OF_BANDS };                 ///< how many bands does drlog know about?
