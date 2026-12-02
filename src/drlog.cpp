@@ -394,6 +394,7 @@ bool                    home_exchange_window { false };             ///< whether
 atomic<bool>            ignore_next_poll { false };                     ///< ignore the result of the next poll of the rig... workaround for slow/inconsistent rig state reporting
 atomic<bool>            ignore_next_process_insertion_queue { false };  ///< delay processing of insertion queue of the displayed bandmap
 int                     inactivity_time;                                ///< max time since the last activity (activity = QSY or QSO)
+bool                    include_zero_point_qsos { true };               ///< whether to include zero-point QSOs in rate window
 bool                    is_ss        { false };                         ///< ss is special
 
 atomic<frequency>       last_update_frequency { };                  ///< the frequency of the last bm window update
@@ -923,6 +924,7 @@ int main(int argc, char** argv)
     home_exchange_window            = context.home_exchange_window();
 
     inactivity_time                 = context.inactivity_time();
+    include_zero_point_qsos         = context.include_zero_point_qsos();
 
     logfile_name                    = context.logfile();
     long_t                          = context.long_t();
@@ -5556,9 +5558,8 @@ void process_EXCHANGE_input(window* wp, const keyboard_event& e)
 
 // CTRL-CURSOR RIGHT -- right one word
   if (!processed and e.is_ctrl() and (e.symbol() == XK_Right))
-  { const cursor original_posn      { win.cursor_position() };
-    const string contents           { win.read(0, original_posn.y()) };
-//    const string truncated_contents { remove_trailing_spaces <string> (contents) };
+  { const cursor      original_posn      { win.cursor_position() };
+    const string      contents           { win.read(0, original_posn.y()) };
     const string_view truncated_contents { remove_trailing_spaces <string_view> (contents) };
 
     if (truncated_contents.empty())                // there are no words
@@ -6063,7 +6064,7 @@ void update_remaining_callsign_mults_window(running_statistics& statistics, cons
     erase_if(original, [&worked_callsign_mults] (const string& s) { return (worked_callsign_mults.contains(s)); } );
 
 // put in right order and get the colours right
-  vector<pair<string /* prefix */, PAIR_NUMBER_TYPE /* colour pair number */ > > vec;
+  vector<pair<string /* prefix */, PAIR_NUMBER_TYPE /* colour pair number */ > > vec { };
 
   for (const auto& canonical_prefix : SR::to<CALL_SET>(original))
   { const bool             is_needed          { !worked_callsign_mults.contains(canonical_prefix) };
@@ -6085,7 +6086,7 @@ void update_remaining_country_mults_window(running_statistics& statistics, const
   const MULT_SET known_country_mults  { statistics.known_country_mults() };
 
 // put in right order and get the colours right
-  vector<pair<string /* country */, PAIR_NUMBER_TYPE /* colour pair number */ > > vec;
+  vector<pair<string /* country */, PAIR_NUMBER_TYPE /* colour pair number */ > > vec { };
 
   for (const auto& canonical_prefix : SR::to<CALL_SET>(known_country_mults))            // actually, CALL_SET is currently the same as MULT_SET
   { const bool             is_needed          { !worked_country_mults.contains(canonical_prefix) };
@@ -6116,7 +6117,7 @@ void update_remaining_exch_mults_window(const string_view exch_mult_name, runnin
   window& win { ( *(win_remaining_exch_mults_p[ string { exch_mult_name } ]) ) };
 
 // get the colours right
-  vector<pair<string /* exch value */, PAIR_NUMBER_TYPE /* colour pair number */ > > vec;
+  vector<pair<string /* exch value */, PAIR_NUMBER_TYPE /* colour pair number */ > > vec { };
 
   for (const auto& known_value : known_exchange_values)
   { const bool             is_needed          { statistics.is_needed_exchange_mult(exch_mult_name, known_value, b, m) };
@@ -6430,18 +6431,7 @@ string expand_cw_message(const string_view msg)
       serno_str = pad_left(serno_str, (octothorpe < 1000 ? 3 : 4), 'T');  // always send at least three characters in a serno, because predictability in exchanges is important
 
     if (serno_spaces)                                               // number of short spaces to add when sending serno
-    { //const string spaces { create_string(CARET, serno_spaces) };   // string of spaces to insert between each character
-//      const string tmp    { serno_str };
-
-// try using join() or SRV::join_with here?
-//      serno_str.clear();
-
-//      for_each(tmp.cbegin(), prev(tmp.cend()), [spaces, &serno_str] (const char c) { serno_str += (c + spaces); } );  // add spaces after all except last character
-
-//      serno_str += last_char(tmp);
-//      serno_str = join(serno_str, spaces);
       serno_str = join(serno_str, create_string(CARET, serno_spaces));
-    }
 
     if ( (long_t > 0) and (octothorpe < 100) )
     { const int n_to_find { (octothorpe < 10 ? 2 : 1) };
@@ -7268,8 +7258,12 @@ bool swap_rit_xit(void)
     \param  qso     the QSO to add
 */
 void add_qso(const QSO& qso)
-{ statistics.add_qso(qso, logbk, rules);    // add it to the running statistics before we add it to the log so that we can check for dupes against the current log
+{ const unsigned int initial_points { statistics.points(rules) };
+
+  statistics.add_qso(qso, logbk, rules);    // add it to the running statistics before we add it to the log so that we can check for dupes against the current log
   logbk += qso;
+
+  const unsigned int new_points { statistics.points(rules) };
 
 // add it to the QSO history
   q_history += qso;
@@ -7286,7 +7280,8 @@ void add_qso(const QSO& qso)
   query_db += qso.callsign();
 
 // add to the rates
-  rate += { qso.epoch_time(), statistics.points(rules) };
+  if (include_zero_point_qsos or (initial_points != new_points))
+    rate += { qso.epoch_time(), statistics.points(rules) };
 }
 
 /*! \brief              Update the individual_messages window with the message (if any) associated with a call
@@ -9853,11 +9848,18 @@ bool zoomed_xit(void)
 /*! \brief  Start recording the RBN stream
 
     Does nothing if the stream is already being recorded.
+    Creates the output directory if necessary.
 */
 void start_recording_rbn(void)
 { if (!rbn_file.is_open())
   { if ( const string rbn_filename { context.rbn_file() }; !rbn_filename.empty() )    // append "-" and a number to the given filename
-    { int    counter       { 0 };
+    { const string dir_name { directory_name(rbn_filename) };
+      const bool   created  { directory_create_if_necessary(dir_name) };
+
+      if (created)
+        ost << "RBN directory " << dir_name << " created" << endl;
+
+      int    counter       { 0 };
       string this_filename { rbn_filename + DASH + to_string(counter++) };
 
       while (file_exists(this_filename))

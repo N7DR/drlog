@@ -152,9 +152,10 @@ vector<QSO> logbook::worked(const string_view call) const
 unsigned int logbook::n_worked(const string_view call) const
 { SAFELOCK(_log);
 
-  const auto range { _log.equal_range(call) };
-
-  return distance(range.first, range.second);
+  //const auto range { _log.equal_range(call) };
+  const auto [ start, end ] { _log.equal_range(call) };
+  //return distance(range.first, range.second);
+  return distance(start, end);
 }
 
 /*! \brief          Get a string list of bands on which a call is needed

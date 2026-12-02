@@ -236,7 +236,6 @@ void qtc_database::operator+=(const qtc_series& q)
   SAFELOCK(_qtc_database);
 
   if (q_copy.id().empty())
-//    q_copy.id( to_string(_qtc_db.size() + 1) + "/"s + to_string(q.size()) );
     q_copy.id( to_string(_qtc_db.size() + 1) + SLASH + to_string(q.size()) );
 
   _qtc_db += q_copy;
@@ -289,7 +288,6 @@ void qtc_database::read(const string& filename)
 { if (!file_exists(filename))
     return;
 
-//  const vector<string> lines { remove_peripheral_spaces <std::string> (to_lines <std::string_view> (read_file(filename))) };
   const vector<string> lines { remove_peripheral_spaces <vector<string>> (to_lines <string_view> (read_file(filename))) };
 
   unsigned int line_nr { 0 };

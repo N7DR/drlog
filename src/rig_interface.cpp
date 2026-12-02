@@ -2182,7 +2182,7 @@ bool elecraft_k3_interface::is_locked(void) const
     \return     the current audio bandwidth, in hertz
 */
 int elecraft_k3_interface::bandwidth(void) const
-{ wait_until_not_busy();
+{ wait_until_not_busy();                          // K3 locks up if this is not present and the rig is transmitting
 
   if ( const string response { raw_command("BW;"sv, RESPONSE::EXPECTED) }; contains_at(response, SEMICOLON, 6) and contains_at(response, "BW"sv, 0) )
     return from_string<int>(substring <string> (response, 2, 4)) * 10;
@@ -2200,11 +2200,8 @@ int elecraft_k3_interface::bandwidth(void) const
     or at least a paper.)
 */
 bool elecraft_k3_interface::is_transmitting(void) const
-{ //ost << "inside is_transmitting()" << endl;
-
-  constexpr int MAX_UNREACHABLE { 5 };              // maximum number of attempts before assuming rig is powered down; currently unused
-
-  const duration RETRY_TIME { 100ms };
+{ constexpr int      MAX_UNREACHABLE { 5 };              // maximum number of attempts before assuming rig is powered down; currently unused
+  constexpr duration RETRY_TIME      { 100ms };
 
   static int n_unreachable { 0 };
 
@@ -2217,13 +2214,11 @@ bool elecraft_k3_interface::is_transmitting(void) const
     { const string response { raw_command("TQ;"sv, RESPONSE::EXPECTED) };
 
       if ( contains_at(response, SEMICOLON, 3) and contains_at(response, "TQ"sv, 0) )
-      { //ost << "valid response to TQ; request: " << response << endl;
-        n_unreachable = 0;
+      { n_unreachable = 0;
         return  (response[2] == '1');
       }
       else
-      { //ost << "invalid response #" << n_unreachable + 1 << " to TQ; request: " << response << endl;
-        n_unreachable++;
+      { n_unreachable++;
 
         sleep_for(RETRY_TIME);
       }

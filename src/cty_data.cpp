@@ -104,7 +104,6 @@ cty_record::cty_record(const string_view record)
 // map prefixes if they collide with a continent
   static const STRING_MAP<string> map_prefix { { "EU"s, "EW"s } };
 
-//  const vector<string> fields { remove_peripheral_spaces <std::string> (split_string <std::string> ( remove_chars(record, CRLF), ':' )) };   // split the record into fields instead of lines
   const vector<string> fields { remove_peripheral_spaces <vector<string>> (split_string <string> ( remove_chars(record, CRLF), COLON )) };   // split the record into fields instead of lines
 
   if (fields.size() != CTY_FIELDS_PER_RECORD)                                       // check the number of fields
@@ -165,8 +164,8 @@ cty_record::cty_record(const string_view record)
     _prefix = _prefix.substr(1);        // remove the asterisk
    
 // separate out the alternative prefixes and the alternative calls
-  vector<string> alt_callsigns;
-  vector<string> alt_prefixes;
+  vector<string> alt_callsigns { };
+  vector<string> alt_prefixes  { };
   
 //  for (const auto& candidate : presumptive_prefixes)
   for (auto candidate : clean_split_string <string_view> (fields[CTY_ALTS]))

@@ -119,7 +119,7 @@ void drlog_context::_process_configuration_file(const string_view filename)
     exit(-1);
   }
 
-  const vector<string_view> lines { to_lines <std::string_view> (entire_file) };   // split into lines
+  const vector<string_view> lines { to_lines <string_view> (entire_file) };   // split into lines
 
   for (const auto tmpline : lines)                                            // process each line; string_view is cheap to copy
   { const string_view line { remove_trailing_comment <std::string_view> (tmpline) };    // remove any comment
@@ -613,6 +613,10 @@ void drlog_context::_process_configuration_file(const string_view filename)
     if ( (LHS == "INACTIVITY TIMER"sv) or (LHS == "INACTIVITY TIME"sv) )
       _inactivity_time = from_string<decltype(_inactivity_time)>(rhs);
 
+// INCLUDE ZERO POINT QSOS
+    if ( (LHS == "INCLUDE ZERO POINT QSOS"sv) or (LHS == "INCLUDE ZERO-POINT QSOS"sv) )
+      _include_zero_point_qsos = is_true;
+
 // INDIVIDUAL MESSAGES FILE
     if (LHS == "INDIVIDUAL MESSAGES FILE"sv)
       _individual_messages_file = rhs;
@@ -755,8 +759,7 @@ void drlog_context::_process_configuration_file(const string_view filename)
 
 // PING = [ target1, label1 ], [target2, label2] ...
     if ( (LHS == "PING"sv) and (!rhs.empty()) )
-    { //for (const auto& target : delimited_substrings <std::string> (rhs, '[', ']', DELIMITERS::DROP))
-      for (const auto& target : delimited_substrings <std::string> (rhs, SQUARE_BRACKETS, DELIMITERS::DROP))
+    { for (const auto& target : delimited_substrings <string> (rhs, SQUARE_BRACKETS, DELIMITERS::DROP))
       { const vector<string> target_info { clean_split_string <string> (target) };
 
         if (target_info.size() == 2)

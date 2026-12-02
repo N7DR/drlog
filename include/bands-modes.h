@@ -42,8 +42,6 @@ enum class BAND { BAND_160 = 0,
                   BAND_6,
                   ANY_BAND,
                   ALL_BANDS = ANY_BAND,
-//                  MIN_BAND = BAND_160,
-//                  MAX_BAND = BAND_6
                 };                        // these MUST be in order of increasing frequency
 
 using enum BAND;  // save typing and confusing naming wherever BAND is used

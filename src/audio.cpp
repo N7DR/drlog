@@ -384,7 +384,8 @@ void* audio_recorder::_capture(void*)
 create_file:
   wav_file* wfp { new wav_file };
 
-  wfp -> name(_base_filename + "-"s + date_time_string(SECONDS::INCLUDE));
+//  wfp -> name(_base_filename + "-"s + date_time_string(SECONDS::INCLUDE));
+  wfp -> name(_base_filename + DASH + date_time_string(SECONDS::INCLUDE));
   wfp -> open();
 
 #if 0

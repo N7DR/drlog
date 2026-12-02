@@ -58,18 +58,10 @@ protected:
 
   location_database                                                 _location_db;               ///< database for location-based lookups
 
-//  std::array<std::array<unsigned int, N_BANDS>, N_MODES>            _n_dupes    { {} };         ///< number of dupes, per band and mode; Josuttis 2nd ed., p.262 -- initializes all elements with zero
-//  std::array<std::array<unsigned int, N_BANDS>, N_MODES>            _n_qsos     { {} };         ///< number of QSOs, per band and mode
-//  std::array<std::array<unsigned int, N_BANDS>, N_MODES>            _n_ON_qsos  { {} };         ///< number of ON QSOs, per band and mode -- for UBA
-//  std::array<std::array<unsigned int, N_BANDS>, N_MODES>            _qso_points { {} };         ///< number of QSO points, per band and mode
-
   std::array<std::array<NTYPE, N_BANDS>, N_MODES>            _n_dupes    { {} };         ///< number of dupes, per band and mode; Josuttis 2nd ed., p.262 -- initializes all elements with zero
   std::array<std::array<NTYPE, N_BANDS>, N_MODES>            _n_qsos     { {} };         ///< number of QSOs, per band and mode
   std::array<std::array<NTYPE, N_BANDS>, N_MODES>            _n_ON_qsos  { {} };         ///< number of ON QSOs, per band and mode -- for UBA
   std::array<std::array<NTYPE, N_BANDS>, N_MODES>            _qso_points { {} };         ///< number of QSO points, per band and mode
-
-//  unsigned int                                                      _qtc_qsos_sent   { 0 };     ///< total number of QSOs sent in QTCs
-//  unsigned int                                                      _qtc_qsos_unsent { 0 };     ///< total number of (legal) QSOs available but not yet sent in QTCs
 
   NTYPE                                                      _qtc_qsos_sent   { 0 };     ///< total number of QSOs sent in QTCs
   NTYPE                                                      _qtc_qsos_unsent { 0 };     ///< total number of (legal) QSOs available but not yet sent in QTCs

@@ -188,6 +188,7 @@ protected:
   int                                          _inactivity_time                         { 0 };                          ///< duration in seconds before audio recording ceases in auto mode; 0 = no inactivity timer
   std::string                                  _individual_messages_file                { };                            ///< name of file that contains per-call individual messages
   bool                                         _instrumented                            { false };                      ///< whether to receord all exchanges with rig
+  bool                                         _include_zero_point_qsos                 { true };                       /// whether to include zero-point QSOs in rate calculation (but if a mult, then always included)
 
   std::string                                  _keyer_port                              { };                            ///< the device that is to be used as a keyer
 
@@ -519,6 +520,8 @@ public:
   CONTEXTREAD(home_exchange_window);         ///< whether to move cursor to left of exchange window (and insert space if necessary)
 
   CONTEXTREAD(inactivity_time);              ///< duration in seconds before audio recording ceases in auto mode
+  CONTEXTREAD(include_zero_point_qsos);      /// whether to include zero-point QSOs in rate calculation (but if a mult, then always included)
+
   CONTEXTREAD(individual_messages_file);     ///< name of file that contains per-call individual messages
   CONTEXTREAD(instrumented );                ///< whether to record all exchanges with rig
 
