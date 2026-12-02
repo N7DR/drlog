@@ -734,7 +734,8 @@ public:
   inline bool multiple_modes(void) const
   { SAFELOCK(_context);
 
-    return (_modes.size() != 1);
+//    return (_modes.size() != 1);
+    return _modes.contains(COMMA);
   }
 
 /*! \brief      Change the amount of QRS associated with sending a QTC
